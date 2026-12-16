@@ -18,6 +18,7 @@ function asError(err: unknown): CallToolResult {
 }
 
 // The tools' arguments: NextJobRequest, GetJobChunkRequest and SubmitResultRequest in job.proto.
+// test/mcp-input.test.ts checks that their field names match the proto messages.
 export const nextJobInput = {
   worker_id: z.string().min(1).max(64).describe('The worker_id given in the start prompt (a UUID)'),
   wait_s: z
