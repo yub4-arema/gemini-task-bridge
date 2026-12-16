@@ -53,25 +53,39 @@ pnpm start     # ブリッジ単体
 
 ### 登録済みの Desktop Commander を使う
 
-Gemini Tasks から登録済みの Desktop Commander を使え、既存の権限で `start_process` と `interact_with_process` を呼べるときに使える。Desktop Commander とブリッジは同じホストで動かす。この経路ではブリッジを `pnpm start` で起動できる。Desktop Commander の操作方法は[公式のターミナルガイド](https://github.com/wonderwhy-er/desktopcommandermcp/blob/main/skills/terminal/SKILL.md)を参照。
+Gemini Tasks から登録済みの Desktop Commander で `write_file`・`start_process`・`read_process_output` を呼べ、Desktop Commander とブリッジが同じホストで動くときに使える。ヘルパーは引数のない固定コマンドで起動し、Desktop Commander が書き込めるファイルからリクエストを1件読む。そのため、`start_process` を許可リストで絞る環境でも、許可するコマンドは1つで済み、`interact_with_process` も要らない。Desktop Commander の操作方法は[公式のターミナルガイド](https://github.com/wonderwhy-er/desktopcommandermcp/blob/main/skills/terminal/SKILL.md)を参照。
 
-OpenCode から `Say hello.` を送り、開始プロンプトの末尾に次の指示を足して Gemini の新しい Tasks に貼る。`/absolute/path/to/gemini-task-bridge` は依存関係をインストールした実際のワークツリーの絶対パスに置き換える。
+1. ワークツリーに `.config/commander-task.json` を置き、Desktop Commander が書き込めるリクエストファイルの絶対パスを指定する。そのディレクトリは先に作っておく。ブリッジの `BRIDGE_MCP_PORT` や `BRIDGE_DEVICE_NAME` を変えている場合は、`mcp_port`・`device_name` に同じ値を書く。
+
+   ```json
+   { "request_file": "/path/writable/by/desktop-commander/.gtb/request.json" }
+   ```
+
+2. `start_process` を許可リストで絞っている場合は、次のコマンドだけを許可する（パスは実際のワークツリーに置き換える）。
+
+   ```text
+   "/absolute/path/to/gemini-task-bridge/node_modules/.bin/tsx" "/absolute/path/to/gemini-task-bridge/tools/commander-task.ts"
+   ```
+
+3. OpenCode から `Say hello.` を送る。表示された開始プロンプトの末尾に次の指示を足して、Gemini の新しい Tasks に貼る。`REQUEST_FILE`・`WORKER_ID` とパスは実際の値に置き換える。足したものをファイルに保存しておけば、次からはそれをそのまま貼ればよい。
 
 ```text
-Transport override: use the connected Desktop Commander app for each bridge call above.
-1. Call start_process with timeout_ms: 1000 and this fixed command:
+Transport override: you do not have the three bridge tools above. Make every bridge call through the connected Desktop Commander app, one call at a time:
+1. Write the request with write_file to REQUEST_FILE, mode "rewrite".
+   The request is one JSON object: {"method": "next_job" | "get_job_chunk" | "submit_result", "arguments": {...}}.
+   Use the method name without a device suffix and put the original tool arguments in "arguments".
+   Example: {"method":"next_job","arguments":{"worker_id":"WORKER_ID","wait_s":10}}
+   If the request is long (for example a long submit_result), write the first part with mode "rewrite"
+   and the rest with mode "append", in order, until the JSON is complete. Write the JSON exactly; do not shorten it.
+2. Call start_process with timeout_ms: 25000 and this exact command (copy it as is, with no other text):
    "/absolute/path/to/gemini-task-bridge/node_modules/.bin/tsx" "/absolute/path/to/gemini-task-bridge/tools/commander-task.ts"
-2. Use the returned PID in interact_with_process. Set timeout_ms: 20000 and wait_for_prompt: true.
-   Set input to one JSON line. Use method "next_job", "get_job_chunk", or "submit_result"
-   without a device suffix, and put the original tool arguments in "arguments".
-   Example: {"method":"next_job","arguments":{"worker_id":"use the worker_id above","wait_s":10}}
-3. Read the line beginning with GTB followed by a space. On ok:true, use result as
-   the bridge tool reply. On ok:false, use error as the tool error. If output is pending,
-   use read_process_output on that PID. Start a fresh helper for each bridge call.
-Send job fields only as JSON input to the helper. Keep the launch command fixed.
+3. Read the line that begins with "GTB ". On ok:true, use result as the bridge tool reply. On ok:false, use error as the tool error.
+   If there is no GTB line yet, call read_process_output on that PID until it appears.
+   The helper deletes the request file after reading it, so write a new request for every call.
+Do not use interact_with_process. Do not change the command or start any other process for the bridge.
 ```
 
-`next_job` の待機は最長15秒。ブリッジの `BRIDGE_MCP_PORT` や `BRIDGE_DEVICE_NAME` を変更している場合は、同じ値を固定の起動コマンドからヘルパーに渡す。
+ヘルパーはリクエストを読んだらファイルを消す。リクエストファイルは1つなので、ブリッジの呼び出しは1件ずつ行う。`next_job` の待機は最長15秒。Tasks が3分以上 `next_job` を呼ばない状態で OpenCode の新しい会話を始めると、ブリッジは新しい worker の開始プロンプトを出す。その場合は、そのプロンプトに同じ指示を足して貼り直す。
 
 ## 管理 API
 
