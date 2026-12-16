@@ -11,7 +11,11 @@
     "typecheck": "tsc -p .",
     "fake": "tsx tools/fake-gemini.ts",
     "generate": "buf generate",
-    "lint:proto": "buf lint"
+    "lint:proto": "buf lint",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm lint:proto && pnpm test"
   },
   "keywords": [],
   "author": "",
@@ -31,6 +35,8 @@
     "@bufbuild/buf": "^1.76.0",
     "@bufbuild/protoc-gen-es": "^2.17.0",
     "@types/node": "^22.20.8",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "typescript": "^7.0.2"
   }
 }
