@@ -38,6 +38,15 @@ pnpm start     # ブリッジ単体
 2. OpenCode の最初の返答に出る開始プロンプトを、Gemini の新しい Tasks に貼る（会話 1 つにつき Tasks 1 つ）
 3. モデルは `gemini-bridge/task`・`gemini-bridge/swarm`。`gemini-bridge/title` はローカルで答える
 
+## 管理 API
+
+`http://127.0.0.1:8790` で受ける。
+
+- `GET /admin/state`: worker と会話の割り当て
+- `GET /admin/events`: 状態の変化を SSE で流す（TUI プラグインが使う）
+- `GET /admin/prompt?worker=<worker_id>`: 開始プロンプト。`worker` を省くと、新しい Tasks を待っている worker か最近動いた worker
+- `POST /admin/release?worker=<worker_id>`: worker の会話の割り当てを外す（ジョブの処理中は外さない）
+
 ## 注意
 
 - 非公式ツール。Gemini の Tasks をこの使い方で動かすことを Google が認めているかは分からない。各自のアカウントで自己責任で使う
