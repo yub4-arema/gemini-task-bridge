@@ -43,6 +43,7 @@ src/
   announce.ts    開始プロンプトをコンソールとクリップボードに出す
   tools.ts       デバイス名付きの MCP ツール名
   workers.ts     発行した worker id を workers.json に保存
+  commander.ts   Desktop Commander 経由の呼び出しで使うリクエストファイルと設定の読み込み
   gen/           proto から生成したコード（手で編集しない）
 proto/gemini_task_bridge/v1/
   job.proto      MCP ツールの引数と返答。JSON のキーは json_name で snake_case
@@ -50,7 +51,8 @@ proto/gemini_task_bridge/v1/
 tools/
   up.ts          ブリッジ＋OAuth プロキシ＋Tailscale Funnel をまとめて起動（down で Funnel を閉じる）
   fake-gemini.ts 偽の Tasks。MCP で next_job を回して決まった返答をする
-test/            node:test。broker・ツール名・workers.json・proto との一致（wire・mcp-input）
+  commander-task.ts Desktop Commander から固定コマンドで起動し、リクエストファイルの1件をブリッジに渡す
+test/            node:test。broker・ツール名・workers.json・commander のリクエストファイル・proto との一致（wire・mcp-input）
 opencode-plugin/ OpenCode V2 の TUI プラグイン（別パッケージ）
 vendor/mcp-auth-proxy/  OAuth プロキシ（Python、外部から同梱）
 ```
