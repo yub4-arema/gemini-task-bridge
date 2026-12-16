@@ -2,10 +2,15 @@
 
 OpenCode から Gemini の Tasks をモデルとして使うローカルブリッジ。公式のカスタムアプリ（MCP）と OAuth だけで動く。
 
-```
-OpenCode ──OpenAI互換API──▶ ブリッジ(127.0.0.1:8790)
-                                 ▲
-Tasks in Gemini ──カスタムアプリ(MCP)──▶ OAuthプロキシ＋Tailscale Funnel ──▶ ブリッジ(127.0.0.1:8030/mcp)
+```mermaid
+flowchart LR
+  OC[OpenCode] -- OpenAI互換API --> API["127.0.0.1:8790"]
+  T[Tasks in Gemini] -- "カスタムアプリ(MCP)" --> P[OAuthプロキシ＋Tailscale Funnel]
+  P --> MCP["127.0.0.1:8030/mcp"]
+  subgraph B[ブリッジ]
+    API
+    MCP
+  end
 ```
 
 ## 必要なもの
