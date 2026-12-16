@@ -5,8 +5,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import path from 'node:path';
-import { create, fromJsonString, toJson } from '@bufbuild/protobuf';
-import { WorkerRegistryFileSchema } from './gen/gemini_task_bridge/v1/workers_pb.ts';
+import { create, fromJson, toJson } from '@bufbuild/protobuf';
+import type { JsonValue } from '@bufbuild/protobuf';
+import { WorkerRecordSchema, WorkerRegistryFileSchema } from './gen/gemini_task_bridge/v1/workers_pb.ts';
 import type { WorkerRecordJson } from './gen/gemini_task_bridge/v1/workers_pb.ts';
 
 export type WorkerRecord = Required<WorkerRecordJson>;
@@ -18,13 +19,21 @@ export class WorkerRegistry {
   constructor(file: string | null = null) {
     this.file = file;
     if (file) {
+      let saved: unknown[] = [];
       try {
-        const saved = fromJsonString(WorkerRegistryFileSchema, readFileSync(file, 'utf8'), {
-          ignoreUnknownFields: true,
-        });
-        for (const w of saved.workers) this.ids.set(w.id, { created_at: w.createdAt });
+        const workers = (JSON.parse(readFileSync(file, 'utf8')) as { workers?: unknown }).workers;
+        if (Array.isArray(workers)) saved = workers;
       } catch {
         /* no file yet */
+      }
+      // Each record is read on its own: one broken record must not drop the ids of the other Tasks.
+      for (const item of saved) {
+        try {
+          const w = fromJson(WorkerRecordSchema, item as JsonValue, { ignoreUnknownFields: true });
+          if (w.id) this.ids.set(w.id, { created_at: w.createdAt });
+        } catch {
+          /* skip a record that does not match WorkerRecord */
+        }
       }
     }
   }
