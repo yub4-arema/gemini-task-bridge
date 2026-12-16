@@ -29,19 +29,19 @@ cp opencode.example.json opencode.json   # または ~/.config/opencode/opencode
 ## 起動
 
 ```bash
-pnpm up     # ブリッジ＋OAuthプロキシ＋Funnel。Ctrl+C で全部止める
-pnpm down   # Funnel のポートだけ閉じる
-pnpm start  # ブリッジ単体
+pnpm run up    # ブリッジ＋OAuthプロキシ＋Funnel。Ctrl+C で全部止める
+pnpm run down  # Funnel のポートだけ閉じる
+pnpm start     # ブリッジ単体
 ```
 
-1. `pnpm up` が出す URL と `owner_code` を Gemini の **設定 → パーソナル インテリジェンス → アプリ連携 → カスタムアプリ** に登録（初回だけ）
+1. `pnpm run up` が出す URL と `owner_code` を Gemini の **設定 → パーソナル インテリジェンス → アプリ連携 → カスタムアプリ** に登録（初回だけ）
 2. OpenCode の最初の返答に出る開始プロンプトを、Gemini の新しい Tasks に貼る（会話 1 つにつき Tasks 1 つ）
 3. モデルは `gemini-bridge/task`・`gemini-bridge/swarm`。`gemini-bridge/title` はローカルで答える
 
 ## 注意
 
 - 非公式ツール。Gemini の Tasks をこの使い方で動かすことを Google が認めているかは分からない。各自のアカウントで自己責任で使う
-- `pnpm up` で MCP が Tailscale Funnel からインターネットに公開される。守りは OAuth プロキシと `owner_code` だけなので、`owner_code` は人に見せない・共有しない
+- `pnpm run up` で MCP が Tailscale Funnel からインターネットに公開される。守りは OAuth プロキシと `owner_code` だけなので、`owner_code` は人に見せない・共有しない
 
 ## 開発
 

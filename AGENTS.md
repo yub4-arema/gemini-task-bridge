@@ -63,7 +63,7 @@ vendor/mcp-auth-proxy/  OAuth プロキシ（Python、外部から同梱）
 
 ```bash
 pnpm install
-pnpm up          # 一式を起動
+pnpm run up      # 一式を起動
 pnpm start       # ブリッジ単体
 pnpm check       # typecheck・lint・format:check・lint:proto・test
 pnpm test
