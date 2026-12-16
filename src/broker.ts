@@ -18,7 +18,7 @@ import type {
 } from './gen/gemini_task_bridge/v1/job_pb.ts';
 
 // What Tasks sees for one job (see the start prompt). The shapes come from proto/gemini_task_bridge/v1/job.proto.
-export type ToolDef = ToolDefJson & { name: string };
+export type ToolDef = ToolDefJson;
 
 export type JobPayload = Omit<JobPayloadJson, 'mode' | 'messages' | 'tools' | 'messages_delta'> & {
   mode: 'full' | 'delta';
@@ -279,11 +279,11 @@ export class Broker {
     const { system, convo } = splitSystem(messages);
     const toolDefs: ToolDef[] = (tools ?? [])
       .map((t) => ({
-        name: (t.function?.name ?? t.name) as string,
+        name: t.function?.name ?? t.name,
         description: t.function?.description ?? t.description ?? '',
         parameters: t.function?.parameters ?? t.parameters ?? {},
       }))
-      .filter((t) => !this.cfg.hideTools.includes(t.name));
+      .filter((t) => t.name === undefined || !this.cfg.hideTools.includes(t.name));
     const hashes = chainHashes(convo);
     const systemHash = sha256(system);
     const toolsHash = sha256(stableStringify(toolDefs));
