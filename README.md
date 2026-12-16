@@ -18,6 +18,7 @@ flowchart LR
 - Node.js 20.6 以上、pnpm
 - Python 3.9 以上（OAuth プロキシ）
 - Tailscale（ログイン済み、MagicDNS と HTTPS 証明書が有効）
+- Gemini でカスタムアプリが使える個人の Google アカウント（アクティビティの履歴がオン）
 
 ## セットアップ
 
