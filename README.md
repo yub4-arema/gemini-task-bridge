@@ -51,6 +51,28 @@ pnpm start     # ブリッジ単体
 
 3. モデルが `gemini-bridge/task` であることを確認し、OpenCode に依頼を送る。最初の返答に表示される開始プロンプトを Gemini の新しい Tasks に貼る。Tasks が返した結果は同じ OpenCode タブに表示される。Tasks からの応答が `BRIDGE_JOB_TIMEOUT_S` を超えると、OpenCode にタイムアウトが表示される。OpenCode が再試行中なら、最新の開始プロンプトを使うか、OpenCode で現在の依頼を中断する。
 
+### 登録済みの Desktop Commander を使う
+
+Gemini Tasks から登録済みの Desktop Commander を使え、既存の権限で `start_process` と `interact_with_process` を呼べるときに使える。Desktop Commander とブリッジは同じホストで動かす。この経路ではブリッジを `pnpm start` で起動できる。Desktop Commander の操作方法は[公式のターミナルガイド](https://github.com/wonderwhy-er/desktopcommandermcp/blob/main/skills/terminal/SKILL.md)を参照。
+
+OpenCode から `Say hello.` を送り、開始プロンプトの末尾に次の指示を足して Gemini の新しい Tasks に貼る。`/absolute/path/to/gemini-task-bridge` は依存関係をインストールした実際のワークツリーの絶対パスに置き換える。
+
+```text
+Transport override: use the connected Desktop Commander app for each bridge call above.
+1. Call start_process with timeout_ms: 1000 and this fixed command:
+   "/absolute/path/to/gemini-task-bridge/node_modules/.bin/tsx" "/absolute/path/to/gemini-task-bridge/tools/commander-task.ts"
+2. Use the returned PID in interact_with_process. Set timeout_ms: 20000 and wait_for_prompt: true.
+   Set input to one JSON line. Use method "next_job", "get_job_chunk", or "submit_result"
+   without a device suffix, and put the original tool arguments in "arguments".
+   Example: {"method":"next_job","arguments":{"worker_id":"use the worker_id above","wait_s":10}}
+3. Read the line beginning with GTB followed by a space. On ok:true, use result as
+   the bridge tool reply. On ok:false, use error as the tool error. If output is pending,
+   use read_process_output on that PID. Start a fresh helper for each bridge call.
+Send job fields only as JSON input to the helper. Keep the launch command fixed.
+```
+
+`next_job` の待機は最長15秒。ブリッジの `BRIDGE_MCP_PORT` や `BRIDGE_DEVICE_NAME` を変更している場合は、同じ値を固定の起動コマンドからヘルパーに渡す。
+
 ## 管理 API
 
 `http://127.0.0.1:8790` で受ける。
