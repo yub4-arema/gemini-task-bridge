@@ -80,7 +80,7 @@ test('chunked jobs and their joined payload match job.proto', async () => {
   }
   assert.doesNotThrow(() => fromJsonString(JobPayloadSchema, json));
   b.submitResult({ job_id: first.job_id, content: 'ok' });
-  await r;
+  await r.promise;
 });
 
 test('start_subagent and stop replies match job.proto', async () => {
