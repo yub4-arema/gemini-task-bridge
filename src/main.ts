@@ -3,19 +3,20 @@
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
-import { Broker } from './broker.js';
-import { startOpenAiHttp } from './openai.js';
-import { startMcpHttp } from './mcp.js';
-import { WorkerRegistry } from './workers.js';
-import { announcePrompt } from './announce.js';
+import { Broker } from './broker.ts';
+import type { BrokerEventType } from './broker.ts';
+import { startOpenAiHttp } from './openai.ts';
+import { startMcpHttp } from './mcp.ts';
+import { WorkerRegistry } from './workers.ts';
+import { announcePrompt } from './announce.ts';
 import fs from 'node:fs';
-import { startPrompt, subagentPrompt } from './prompt.js';
-import { resolveDeviceName, toolNames } from './tools.js';
+import { startPrompt, subagentPrompt } from './prompt.ts';
+import { resolveDeviceName, toolNames } from './tools.ts';
 
 const env = process.env;
-const num = (v, d) => (v ? Number(v) : d);
+const num = (v: string | undefined, d: number): number => (v ? Number(v) : d);
 
-const log = (event, data) => console.log(new Date().toISOString(), event, JSON.stringify(data));
+const log = (event: string, data: Record<string, unknown>): void => console.log(new Date().toISOString(), event, JSON.stringify(data));
 
 const stateDir = env.BRIDGE_STATE_DIR ?? path.join(os.homedir(), '.config', 'gemini-task-bridge');
 const registry = new WorkerRegistry(path.join(stateDir, 'workers.json'));
@@ -25,11 +26,11 @@ const deviceName = resolveDeviceName(env);
 const mcpTools = toolNames(deviceName);
 // Extra lines for the prompts, such as notes about the computer OpenCode runs on.
 const promptExtra = env.BRIDGE_PROMPT_EXTRA_FILE ? fs.readFileSync(env.BRIDGE_PROMPT_EXTRA_FILE, 'utf8') : '';
-const getPrompt = (id) => startPrompt(id, { mention, deviceName, extra: promptExtra });
+const getPrompt = (id: string): string => startPrompt(id, { mention, deviceName, extra: promptExtra });
 
 const events = new EventEmitter();
 events.setMaxListeners(0);
-let lastMintedWorkerId = null;
+let lastMintedWorkerId: string | null = null;
 
 const broker = new Broker({
   isKnownWorker: (id) => registry.has(id),
@@ -49,8 +50,8 @@ const broker = new Broker({
     });
     return id;
   },
-  onEvent: (type, payload) => {
-    if (type === 'worker_minted') lastMintedWorkerId = payload.worker_id;
+  onEvent: (type: BrokerEventType, payload: Record<string, unknown>) => {
+    if (type === 'worker_minted') lastMintedWorkerId = payload.worker_id as string;
     events.emit('event', type, payload);
   },
   maxWaitS: num(env.BRIDGE_MAX_WAIT_S, 240),
@@ -61,7 +62,7 @@ const broker = new Broker({
   trimToolChars: num(env.BRIDGE_TRIM_TOOL_CHARS, 6000),
   toolWaitStopMs: num(env.BRIDGE_TOOL_WAIT_STOP_S, 0) * 1000,
   hideTools: (env.BRIDGE_HIDE_TOOLS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
-  subagentPrompt: (id) => subagentPrompt(id, { deviceName, extra: promptExtra }),
+  subagentPrompt: (id: string) => subagentPrompt(id, { deviceName, extra: promptExtra }),
   log,
 });
 

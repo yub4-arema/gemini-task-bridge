@@ -5,41 +5,48 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import path from 'node:path';
 
+export interface WorkerRecord {
+  id: string;
+  created_at: string;
+}
+
 export class WorkerRegistry {
-  constructor(file = null) {
+  readonly file: string | null;
+  readonly ids = new Map<string, { created_at: string }>();
+
+  constructor(file: string | null = null) {
     this.file = file;
-    this.ids = new Map(); // id -> { created_at }
     if (file) {
       try {
-        for (const w of JSON.parse(readFileSync(file, 'utf8')).workers ?? []) this.ids.set(w.id, { created_at: w.created_at });
+        for (const w of (JSON.parse(readFileSync(file, 'utf8')) as { workers?: WorkerRecord[] }).workers ?? []) this.ids.set(w.id, { created_at: w.created_at });
       } catch {
         /* no file yet */
       }
     }
   }
 
-  add() {
+  add(): string {
     const id = randomUUID();
     this.ids.set(id, { created_at: new Date().toISOString() });
     this.#save();
     return id;
   }
 
-  has(id) {
+  has(id: string): boolean {
     return this.ids.has(id);
   }
 
-  remove(id) {
+  remove(id: string): boolean {
     const ok = this.ids.delete(id);
     if (ok) this.#save();
     return ok;
   }
 
-  list() {
+  list(): WorkerRecord[] {
     return [...this.ids].map(([id, v]) => ({ id, ...v }));
   }
 
-  #save() {
+  #save(): void {
     if (!this.file) return;
     mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';

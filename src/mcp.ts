@@ -1,21 +1,23 @@
 // MCP endpoint that Tasks in Gemini calls (behind an OAuth proxy + Tailscale Funnel).
 import http from 'node:http';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { BridgeError } from './broker.js';
-import { toolNames } from './tools.js';
+import { BridgeError } from './broker.ts';
+import type { Broker, LogFn } from './broker.ts';
+import { toolNames } from './tools.ts';
 
-function asText(obj) {
+function asText(obj: unknown): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(obj) }] };
 }
 
-function asError(err) {
-  const msg = err instanceof BridgeError ? `${err.code}: ${err.message}` : String(err?.message ?? err);
+function asError(err: unknown): CallToolResult {
+  const msg = err instanceof BridgeError ? `${err.code}: ${err.message}` : String((err as Error)?.message ?? err);
   return { content: [{ type: 'text', text: msg }], isError: true };
 }
 
-export function buildMcpServer(broker, { deviceName = '' } = {}) {
+export function buildMcpServer(broker: Broker, { deviceName = '' }: { deviceName?: string } = {}): McpServer {
   const t = toolNames(deviceName);
   const prefix = t.device ? `[device: ${t.device}] ` : '';
   const server = new McpServer({ name: t.device ? `task-bridge-${t.device}` : 'task-bridge', version: '0.1.0' });
@@ -102,11 +104,17 @@ export function buildMcpServer(broker, { deviceName = '' } = {}) {
 }
 
 export function startMcpHttp(
-  broker,
-  { host = '127.0.0.1', port = 8030, path = '/mcp', log = () => {}, deviceName = '' } = {},
-) {
+  broker: Broker,
+  {
+    host = '127.0.0.1',
+    port = 8030,
+    path = '/mcp',
+    log = () => {},
+    deviceName = '',
+  }: { host?: string; port?: number; path?: string; log?: LogFn; deviceName?: string } = {},
+): Promise<http.Server> {
   const srv = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://local');
+    const url = new URL(req.url ?? '/', 'http://local');
     if (url.pathname === '/healthz') {
       res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
       return;
@@ -122,21 +130,23 @@ export function startMcpHttp(
     }
     let body = '';
     for await (const chunk of req) body += chunk;
-    let parsed;
+    let parsed: unknown;
     try {
       parsed = JSON.parse(body);
     } catch {
       res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'invalid JSON' }));
       return;
     }
-    for (const msg of Array.isArray(parsed) ? parsed : [parsed]) {
+    type RpcMessage = { method?: string; params?: { name?: string; arguments?: Record<string, unknown> } } | null;
+    const msgs = (Array.isArray(parsed) ? parsed : [parsed]) as RpcMessage[];
+    for (const msg of msgs) {
       if (msg?.method === 'tools/call') {
         const a = msg.params?.arguments ?? {};
         log('tool_call', { tool: msg.params?.name, worker: a.worker_id, job: a.job_id, part: a.part });
       }
     }
     const nextJobName = toolNames(deviceName).nextJob;
-    const isLongPoll = (Array.isArray(parsed) ? parsed : [parsed]).some(
+    const isLongPoll = msgs.some(
       (m) => m?.method === 'tools/call' && m.params?.name === nextJobName,
     );
     const started = Date.now();
@@ -155,7 +165,7 @@ export function startMcpHttp(
       await server.connect(transport);
       await transport.handleRequest(req, res, parsed);
     } catch (e) {
-      log('mcp_error', { error: String(e?.message ?? e) });
+      log('mcp_error', { error: String((e as Error)?.message ?? e) });
       if (!res.headersSent) res.writeHead(500).end();
     }
   });

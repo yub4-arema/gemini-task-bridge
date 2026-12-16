@@ -4,6 +4,7 @@
 // into Gemini's custom apps. Ctrl+C stops everything and turns that Funnel port off.
 // `node tools/up.js down` only turns the Funnel port off.
 import { spawn, spawnSync } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -21,8 +22,8 @@ const mcpPort = Number(env.BRIDGE_MCP_PORT ?? 8030);
 const proxyConf = env.BRIDGE_PROXY_CONF ?? path.join(home, '.config', 'gemini-task-bridge-proxy');
 const keepFunnel = env.BRIDGE_KEEP_FUNNEL === '1';
 
-const say = (...a) => console.log('[up]', ...a);
-const die = (msg) => {
+const say = (...a: unknown[]): void => console.log('[up]', ...a);
+const die = (msg: string): never => {
   console.error('[up] ' + msg);
   process.exit(1);
 };
@@ -36,7 +37,7 @@ function tailscaleBin() {
   return 'tailscale';
 }
 const TS = tailscaleBin();
-const ts = (args) => spawnSync(TS, args, { encoding: 'utf8' });
+const ts = (args: string[]) => spawnSync(TS, args, { encoding: 'utf8' });
 const funnelArgs = ['funnel', '--bg', `--https=${funnelPort}`, `localhost:${proxyPort}`];
 
 if (process.argv[2] === 'down') {
@@ -64,7 +65,8 @@ const publicHost = funnelPort === 443 ? host : `${host}:${funnelPort}`;
 const fs = ts(['funnel', 'status', '--json']);
 if (fs.status === 0 && fs.stdout.trim()) {
   try {
-    const web = JSON.parse(fs.stdout).Web ?? {};
+    type Handler = { Proxy?: string; Path?: string; Text?: string };
+    const web: Record<string, { Handlers?: Record<string, Handler> }> = JSON.parse(fs.stdout).Web ?? {};
     const handlers = web[`${host}:${funnelPort}`]?.Handlers ?? {};
     const other = Object.values(handlers).map((h) => h.Proxy ?? h.Path ?? h.Text ?? '').find((t) => t && !t.endsWith(`:${proxyPort}`));
     if (other) die(`https://${publicHost} はすでに ${other} に向いています。BRIDGE_FUNNEL_PORT で別のポート（443・8443・10000）を選んでください。`);
@@ -74,12 +76,14 @@ if (fs.status === 0 && fs.stdout.trim()) {
 }
 
 // 3. Proxy script and Python
-function proxyScript() {
-  const cands = [env.BRIDGE_PROXY_SCRIPT, path.join(root, 'vendor', 'mcp-auth-proxy', 'server.py')].filter(Boolean);
+function proxyScript(): string {
+  const cands = [env.BRIDGE_PROXY_SCRIPT, path.join(root, 'vendor', 'mcp-auth-proxy', 'server.py')].filter(
+    (p): p is string => Boolean(p),
+  );
   return cands.find((p) => existsSync(p)) ?? die('OAuthプロキシの server.py が見つかりません。');
 }
-function python() {
-  const tries = isWin ? [['py', ['-3']], ['python', []]] : [['python3', []], ['python', []]];
+function python(): [string, string[]] {
+  const tries: [string, string[]][] = isWin ? [['py', ['-3']], ['python', []]] : [['python3', []], ['python', []]];
   for (const [cmd, pre] of tries) {
     const r = spawnSync(cmd, [...pre, '-c', 'import sys; print(sys.version_info >= (3, 9))'], { encoding: 'utf8' });
     if (r.status === 0 && r.stdout.trim() === 'True') return [cmd, pre];
@@ -87,11 +91,18 @@ function python() {
   return die('Python 3.9 以上が見つかりません。');
 }
 
-const children = [];
-function run(name, cmd, args, extraEnv, { inherit = false } = {}) {
+const children: ChildProcess[] = [];
+function run(
+  name: string,
+  cmd: string,
+  args: string[],
+  extraEnv: Record<string, string>,
+  { inherit = false }: { inherit?: boolean } = {},
+): ChildProcess {
   // The bridge writes straight to this console so its start prompts can be copied as they are.
   const c = spawn(cmd, args, { cwd: root, env: { ...env, ...extraEnv }, stdio: inherit ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe'] });
-  const pipe = (s, out) => s.on('data', (d) => out.write(d.toString().replace(/^(?=.)/gm, `[${name}] `)));
+  const pipe = (s: NodeJS.ReadableStream | null, out: NodeJS.WriteStream) =>
+    s?.on('data', (d: Buffer) => out.write(d.toString().replace(/^(?=.)/gm, `[${name}] `)));
   if (!inherit) {
     pipe(c.stdout, process.stdout);
     pipe(c.stderr, process.stderr);
@@ -106,8 +117,8 @@ function run(name, cmd, args, extraEnv, { inherit = false } = {}) {
   return c;
 }
 
-const waitPort = (port, ms = 15000) =>
-  new Promise((resolve, reject) => {
+const waitPort = (port: number, ms = 15000) =>
+  new Promise<void>((resolve, reject) => {
     const until = Date.now() + ms;
     const tryOnce = () => {
       const s = net.connect(port, '127.0.0.1');
@@ -133,7 +144,7 @@ process.on('SIGINT', () => stop(0));
 process.on('SIGTERM', () => stop(0));
 
 // 4. Start the bridge, then the proxy
-run('bridge', process.execPath, [path.join(root, 'src', 'main.js')], {}, { inherit: true });
+run('bridge', process.execPath, ['--import', 'tsx', path.join(root, 'src', 'main.ts')], {}, { inherit: true });
 await waitPort(mcpPort).catch((e) => (console.error('[up] ' + e.message), stop(1)));
 
 mkdirSync(proxyConf, { recursive: true });
@@ -175,7 +186,8 @@ if (funnelOn) {
     const r = await fetch(`https://${publicHost}/.well-known/oauth-protected-resource`, { signal: AbortSignal.timeout(15000) });
     reach = r.ok ? 'OK' : `HTTP ${r.status}`;
   } catch (e) {
-    reach = `失敗（${e.cause?.code ?? e.message}）。Funnel を開いた直後は1分ほどかかることがあります。`;
+    const err = e as Error & { cause?: { code?: string } };
+    reach = `失敗（${err.cause?.code ?? err.message}）。Funnel を開いた直後は1分ほどかかることがあります。`;
   }
 }
 
