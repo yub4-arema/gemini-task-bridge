@@ -2,7 +2,7 @@
 // One command for the PC: starts the bridge, a second OAuth proxy in front of its MCP
 // endpoint, and a Tailscale Funnel on its own HTTPS port, then prints the URL to paste
 // into Gemini's custom apps. Ctrl+C stops everything and turns that Funnel port off.
-// `node tools/up.js down` only turns the Funnel port off.
+// `pnpm down` only turns the Funnel port off.
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';

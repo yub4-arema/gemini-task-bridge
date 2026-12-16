@@ -260,7 +260,7 @@ export function startOpenAiHttp(
             '\n\n',
         );
       if (waitingForNewTasks && workerId) {
-        // Shown in OpenCode's reply. hash.js cuts this block out again, so it never reaches Gemini
+        // Shown in OpenCode's reply. hash.ts cuts this block out again, so it never reaches Gemini
         // and does not change the conversation's hashes.
         const prompt = getPrompt ? getPrompt(workerId) : '';
         chunk({
