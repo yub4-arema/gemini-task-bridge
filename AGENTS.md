@@ -50,7 +50,7 @@ proto/gemini_task_bridge/v1/
 tools/
   up.ts          ブリッジ＋OAuth プロキシ＋Tailscale Funnel をまとめて起動（down で Funnel を閉じる）
   fake-gemini.ts 偽の Tasks。MCP で next_job を回して決まった返答をする
-test/            node:test。broker・ツール名・proto との一致（wire.test.ts）
+test/            node:test。broker・ツール名・workers.json・proto との一致（wire・mcp-input）
 opencode-plugin/ OpenCode V2 の TUI プラグイン（別パッケージ）
 vendor/mcp-auth-proxy/  OAuth プロキシ（Python、外部から同梱）
 ```
