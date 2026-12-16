@@ -1,14 +1,15 @@
 // Worker ids for Tasks sessions. Each Tasks gets a random UUID from POST /admin/workers;
 // next_job refuses any other id, so a sub-agent or a typo cannot pose as a worker.
 // The list is kept in a small JSON file so a restart of the bridge keeps old Tasks working.
+// The file's shape is WorkerRegistryFile in proto/gemini_task_bridge/v1/workers.proto.
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import path from 'node:path';
+import { create, fromJsonString, toJson } from '@bufbuild/protobuf';
+import { WorkerRegistryFileSchema } from './gen/gemini_task_bridge/v1/workers_pb.ts';
+import type { WorkerRecordJson } from './gen/gemini_task_bridge/v1/workers_pb.ts';
 
-export interface WorkerRecord {
-  id: string;
-  created_at: string;
-}
+export type WorkerRecord = Required<WorkerRecordJson>;
 
 export class WorkerRegistry {
   readonly file: string | null;
@@ -18,7 +19,8 @@ export class WorkerRegistry {
     this.file = file;
     if (file) {
       try {
-        for (const w of (JSON.parse(readFileSync(file, 'utf8')) as { workers?: WorkerRecord[] }).workers ?? []) this.ids.set(w.id, { created_at: w.created_at });
+        const saved = fromJsonString(WorkerRegistryFileSchema, readFileSync(file, 'utf8'), { ignoreUnknownFields: true });
+        for (const w of saved.workers) this.ids.set(w.id, { created_at: w.createdAt });
       } catch {
         /* no file yet */
       }
@@ -50,7 +52,9 @@ export class WorkerRegistry {
     if (!this.file) return;
     mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';
-    writeFileSync(tmp, JSON.stringify({ workers: this.list() }, null, 2));
+    const data = create(WorkerRegistryFileSchema, { workers: this.list().map((w) => ({ id: w.id, createdAt: w.created_at })) });
+    // alwaysEmitImplicit keeps "workers": [] in the file when the list is empty.
+    writeFileSync(tmp, JSON.stringify(toJson(WorkerRegistryFileSchema, data, { alwaysEmitImplicit: true }), null, 2));
     renameSync(tmp, this.file);
   }
 }

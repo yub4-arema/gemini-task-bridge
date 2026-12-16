@@ -1,25 +1,16 @@
 #!/usr/bin/env node
 // Stands in for a Tasks in Gemini session: polls next_job over MCP and answers with fixed rules.
-// Usage: node tools/fake-gemini.js [worker_id] [http://127.0.0.1:8030/mcp]
+// Usage: pnpm fake [worker_id] [http://127.0.0.1:8030/mcp]
 // Without a worker_id it waits for the bridge to issue one for a new conversation (as a user would
 // paste the start prompt), using /admin/state on BRIDGE_API (default http://127.0.0.1:8790).
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { JobPayload } from '../src/broker.ts';
 import type { ChatMessage } from '../src/hash.ts';
+import type { JobChunkJson, StartSubagentReplyJson, StopReplyJson } from '../src/gen/gemini_task_bridge/v1/job_pb.ts';
 
-// A next_job / get_job_chunk reply as Tasks reads it.
-type Reply = Record<string, unknown> & {
-  status?: string;
-  reason?: string;
-  job_id?: string;
-  parts?: number;
-  payload_json_part?: string;
-  request_mode?: string;
-  subagent_worker_id?: string;
-  conversation_id?: string;
-  parent_conversation_id?: string;
-};
+// A next_job / get_job_chunk reply as Tasks reads it, whatever its status.
+type Reply = Record<string, unknown> & JobChunkJson & StartSubagentReplyJson & StopReplyJson;
 type Job = JobPayload & { job_id: string; request_mode?: string; conversation_id?: string };
 type Answer = { content: string; tool_calls?: { name: string; arguments: Record<string, unknown> }[] };
 

@@ -1,5 +1,6 @@
 // Normalize OpenAI chat messages and compute chained prefix hashes.
 import { createHash } from 'node:crypto';
+import type { ChatMessageJson, ToolCallJson } from './gen/gemini_task_bridge/v1/job_pb.ts';
 
 // A message as OpenAI-compatible clients send it.
 export interface RawToolCall {
@@ -17,19 +18,14 @@ export interface RawMessage {
   tool_call_id?: string;
 }
 
-// A message after normalizeMessage: what the bridge keeps and sends to Tasks.
-export interface ToolCall {
-  id?: string;
-  name?: string;
-  arguments: string;
-}
+// A message after normalizeMessage: what the bridge keeps and sends to Tasks (ChatMessage in job.proto).
+export type ToolCall = ToolCallJson & { arguments: string };
 
-export interface ChatMessage {
+export type ChatMessage = Omit<ChatMessageJson, 'tool_calls'> & {
   role: string;
   content: string;
   tool_calls?: ToolCall[];
-  tool_call_id?: string;
-}
+};
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);

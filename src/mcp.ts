@@ -17,6 +17,8 @@ function asError(err: unknown): CallToolResult {
   return { content: [{ type: 'text', text: msg }], isError: true };
 }
 
+// The tools' arguments and replies are the messages in proto/gemini_task_bridge/v1/job.proto.
+// inputSchema stays zod, not the proto schema, because the MCP SDK takes only zod here.
 export function buildMcpServer(broker: Broker, { deviceName = '' }: { deviceName?: string } = {}): McpServer {
   const t = toolNames(deviceName);
   const prefix = t.device ? `[device: ${t.device}] ` : '';

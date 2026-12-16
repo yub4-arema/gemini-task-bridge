@@ -1,29 +1,31 @@
 // Links OpenCode conversations (lanes) to Tasks in Gemini sessions (workers).
 // By default each new conversation gets a new worker id; set reuseIdle: true to reuse live idle workers.
 import { randomUUID, randomBytes } from 'node:crypto';
+import type { JsonValue } from '@bufbuild/protobuf';
 import { chainHashes, sha256, stableStringify, splitSystem } from './hash.ts';
 import type { ChatMessage, RawMessage } from './hash.ts';
 import { toolNames } from './tools.ts';
 import type { ToolNames } from './tools.ts';
+import type {
+  IdleReplyJson,
+  JobChunkJson,
+  JobHeadJson,
+  JobPayloadJson,
+  StartSubagentReplyJson,
+  StopReplyJson,
+  SubmitResultResponseJson,
+  ToolDefJson,
+} from './gen/gemini_task_bridge/v1/job_pb.ts';
 
-// What Tasks sees for one job (see the start prompt).
-export interface ToolDef {
-  name: string;
-  description: string;
-  parameters: unknown;
-}
+// What Tasks sees for one job (see the start prompt). The shapes come from proto/gemini_task_bridge/v1/job.proto.
+export type ToolDef = ToolDefJson & { name: string };
 
-export interface JobPayload {
+export type JobPayload = Omit<JobPayloadJson, 'mode' | 'messages' | 'tools' | 'messages_delta'> & {
   mode: 'full' | 'delta';
-  client_system?: string;
   messages?: ChatMessage[];
   tools?: ToolDef[];
   messages_delta?: ChatMessage[];
-  system_update?: string;
-  after_cancelled_job?: string;
-  use_swarm?: boolean;
-  subagent?: { parent_conversation_id: string };
-}
+};
 
 export interface ResultToolCall {
   id: string;
@@ -51,8 +53,8 @@ export interface OpenAiTool {
   type?: string;
   name?: string;
   description?: string;
-  parameters?: unknown;
-  function?: { name?: string; description?: string; parameters?: unknown };
+  parameters?: JsonValue;
+  function?: { name?: string; description?: string; parameters?: JsonValue };
 }
 
 export type BrokerEventType =
@@ -131,40 +133,30 @@ export type WaitingFor =
   | { conversation: 'none' };
 
 // next_job / get_job_chunk replies. A job's payload is sent at the same level as its head.
-export interface JobHead {
+export type JobHead = JobHeadJson & {
   status: 'job';
   job_id: string;
   conversation_id: string;
   request_mode: Job['mode'];
-}
+};
 
 export type WholeJobReply = JobHead & JobPayload;
 
-export interface ChunkReply extends JobHead {
-  payload_mode: JobPayload['mode'];
-  latest_role?: string;
-  tail_part?: number;
-  part: number;
-  parts: number;
-  payload_json_part: string;
-  note: string;
-}
+export type ChunkReply = JobChunkJson & JobHead & { part: number; parts: number; payload_json_part: string };
 
 export type JobReply = WholeJobReply | ChunkReply;
-export type IdleReply = { status: 'idle' } & WaitingFor;
+export type IdleReply = IdleReplyJson & { status: 'idle' } & WaitingFor;
 
-export interface StartSubagentReply {
+// proto JSON reads null as an unset field; the bridge has always sent null here when the parent is gone.
+export type StartSubagentReply = Omit<StartSubagentReplyJson, 'parent_conversation_id'> & {
   status: 'start_subagent';
   subagent_worker_id: string;
   conversation_id: string;
   parent_conversation_id: string | null;
   subagent_prompt: string;
-}
+};
 
-export interface StopReply {
-  status: 'stop';
-  reason: string;
-}
+export type StopReply = StopReplyJson & { status: 'stop'; reason: string };
 
 export type NextJobReply = JobReply | IdleReply | StartSubagentReply | StopReply;
 
@@ -490,11 +482,7 @@ export class Broker {
     return this.#jobView(job, part);
   }
 
-  submitResult({ job_id, content = '', tool_calls = [], finish_reason }: SubmitInput): {
-    accepted: boolean;
-    duplicate?: boolean;
-    reason?: string;
-  } {
+  submitResult({ job_id, content = '', tool_calls = [], finish_reason }: SubmitInput): SubmitResultResponseJson {
     const job = this.jobs.get(job_id);
     if (!job) throw new BridgeError('unknown_job', `no job ${job_id}`, 404);
     if (job.status === 'done') return { accepted: true, duplicate: true };
