@@ -166,7 +166,7 @@ function stop(code = 0) {
     say(
       r.status === 0
         ? `Funnel のポート ${funnelPort} を閉じました。`
-        : `Funnel を閉じられませんでした。npm run down を実行してください。`,
+        : `Funnel を閉じられませんでした。pnpm down を実行してください。`,
     );
   }
   for (const c of children) c.kill();
@@ -202,7 +202,7 @@ if (fr.status === 0) {
 } else {
   console.error(`[up] tailscale funnel が失敗しました:\n${fr.stdout}${fr.stderr}`);
   console.error(
-    `[up] Funnel が無効という表示なら、出てきたリンクを開いて有効にしてから npm run up をやり直してください。`,
+    `[up] Funnel が無効という表示なら、出てきたリンクを開いて有効にしてから pnpm up をやり直してください。`,
   );
   console.error(`[up] Linux では sudo tailscale set --operator=$USER が要ることがあります。`);
 }
