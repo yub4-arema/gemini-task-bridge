@@ -26,7 +26,8 @@ function parses(schema: DescMessage, json: unknown): void {
 function parsesWholeJob(reply: object): void {
   const head: Record<string, unknown> = {};
   const payload: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(reply)) (JobHeadSchema.fields.some((f) => f.jsonName === k) ? head : payload)[k] = v;
+  for (const [k, v] of Object.entries(reply))
+    (JobHeadSchema.fields.some((f) => f.jsonName === k) ? head : payload)[k] = v;
   parses(JobHeadSchema, head);
   parses(JobPayloadSchema, payload);
 }
@@ -40,13 +41,20 @@ test('job, delta, idle and submit replies match job.proto', async () => {
   const r1 = b.submitRequest({ messages: m1, tools });
   const j1 = await b.nextJob('W1', 1);
   parsesWholeJob(j1);
-  const done = b.submitResult({ job_id: 'job_id' in j1 ? j1.job_id : '', tool_calls: [{ name: 'bash', arguments: { command: 'ls' } }] });
+  const done = b.submitResult({
+    job_id: 'job_id' in j1 ? j1.job_id : '',
+    tool_calls: [{ name: 'bash', arguments: { command: 'ls' } }],
+  });
   parses(SubmitResultResponseSchema, done);
   const call = (await r1.promise).tool_calls[0];
 
   const m2 = [
     ...m1,
-    { role: 'assistant', content: null, tool_calls: [{ id: call.id, type: 'function', function: { name: 'bash', arguments: '{"command":"ls"}' } }] },
+    {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: call.id, type: 'function', function: { name: 'bash', arguments: '{"command":"ls"}' } }],
+    },
     { role: 'tool', tool_call_id: call.id, content: 'a.txt' },
   ];
   const r2 = b.submitRequest({ messages: m2, tools: [] });
@@ -79,9 +87,17 @@ test('start_subagent and stop replies match job.proto', async () => {
   const b = new Broker({ maxWaitS: 1, reuseIdle: true, subWaitS: 1, subDoneWaitMs: 0, mintWorker: () => 'W1' });
   const r1 = b.submitRequest({ messages: [sys, { role: 'user', content: 'hello' }], tools, sessionId: 'ses_P' });
   const j1 = await b.nextJob('W1', 1);
-  b.submitResult({ job_id: 'job_id' in j1 ? j1.job_id : '', tool_calls: [{ name: 'bash', arguments: { command: 'task' } }] });
+  b.submitResult({
+    job_id: 'job_id' in j1 ? j1.job_id : '',
+    tool_calls: [{ name: 'bash', arguments: { command: 'task' } }],
+  });
   await r1.promise;
-  const rc = b.submitRequest({ messages: [sys, { role: 'user', content: 'CHILD' }], tools, sessionId: 'ses_C', parentSessionId: 'ses_P' });
+  const rc = b.submitRequest({
+    messages: [sys, { role: 'user', content: 'CHILD' }],
+    tools,
+    sessionId: 'ses_C',
+    parentSessionId: 'ses_P',
+  });
   parses(StartSubagentReplySchema, await b.nextJob('W1', 1));
   const sub = rc.workerId!;
   const jc = await b.nextJob(sub, 1);

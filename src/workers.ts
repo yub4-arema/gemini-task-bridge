@@ -19,7 +19,9 @@ export class WorkerRegistry {
     this.file = file;
     if (file) {
       try {
-        const saved = fromJsonString(WorkerRegistryFileSchema, readFileSync(file, 'utf8'), { ignoreUnknownFields: true });
+        const saved = fromJsonString(WorkerRegistryFileSchema, readFileSync(file, 'utf8'), {
+          ignoreUnknownFields: true,
+        });
         for (const w of saved.workers) this.ids.set(w.id, { created_at: w.createdAt });
       } catch {
         /* no file yet */
@@ -52,7 +54,9 @@ export class WorkerRegistry {
     if (!this.file) return;
     mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';
-    const data = create(WorkerRegistryFileSchema, { workers: this.list().map((w) => ({ id: w.id, createdAt: w.created_at })) });
+    const data = create(WorkerRegistryFileSchema, {
+      workers: this.list().map((w) => ({ id: w.id, createdAt: w.created_at })),
+    });
     // alwaysEmitImplicit keeps "workers": [] in the file when the list is empty.
     writeFileSync(tmp, JSON.stringify(toJson(WorkerRegistryFileSchema, data, { alwaysEmitImplicit: true }), null, 2));
     renameSync(tmp, this.file);

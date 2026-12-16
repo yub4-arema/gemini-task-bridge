@@ -44,11 +44,7 @@ export function copyToClipboard(text: string): boolean {
         ['clip.exe', []],
       );
     }
-    tries.push(
-      ['wl-copy', []],
-      ['xclip', ['-selection', 'clipboard']],
-      ['xsel', ['--clipboard', '--input']],
-    );
+    tries.push(['wl-copy', []], ['xclip', ['-selection', 'clipboard']], ['xsel', ['--clipboard', '--input']]);
   }
   for (const [cmd, args] of tries) {
     const r = spawnSync(cmd, args, {

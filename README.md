@@ -47,6 +47,7 @@ npm run fake       # 偽Gemini（Tasks の代わりに手元で動作確認）
 ```
 
 管理エンドポイント:
+
 - `GET http://127.0.0.1:8790/admin/state` — 現在のワーカー・レーン状態
 - `GET http://127.0.0.1:8790/admin/events` — SSE リアルタイムイベント配信（TUI プラグイン用）
 - `GET http://127.0.0.1:8790/admin/prompt?worker=<worker_id>` — 開始プロンプト取得
@@ -54,24 +55,24 @@ npm run fake       # 偽Gemini（Tasks の代わりに手元で動作確認）
 
 ### 環境変数
 
-| 変数 | 既定 | 意味 |
-|---|---|---|
-| `BRIDGE_API_PORT` | `8790` | OpenAI 互換 API のポート |
-| `BRIDGE_MCP_PORT` | `8030` | MCP のポート |
-| `BRIDGE_DEVICE_NAME` | `os.hostname()`（正規化済み） | MCP ツール名のサフィックス（例: `next_job_takebook`）。`""` を明示するとサフィックスなし |
-| `BRIDGE_REUSE_IDLE` | `1`（有効） | `0` にすると新しい会話ごとに必ず新規 Tasks を発行 |
-| `BRIDGE_REUSE_QUIET_S` | `900` | 再利用してよい Tasks の条件。その Tasks の会話がこの秒数以上動いていないこと |
-| `BRIDGE_MENTION` | （なし） | 開始プロンプト先頭に付与するメンション（例: `@Task Bridge(takebook)`） |
-| `BRIDGE_MAX_WAIT_S` | `240` | `next_job` のロングポーリング上限秒数（接続が先に切られたら自動で下げる） |
-| `BRIDGE_JOB_TIMEOUT_S` | `900` | 1 件の返答を待つ上限秒数 |
-| `BRIDGE_WORKER_STALE_S` | `180` | この秒数ポーリングがないワーカーを stale 扱い |
-| `BRIDGE_IDLE_STOP_S` | `0`（返さない） | 仕事がないワーカーに `stop` を返すまでの秒数 |
-| `BRIDGE_CHUNK_CHARS` | `32768` | この文字数を超えるジョブはチャンク分割 |
-| `BRIDGE_STATE_DIR` | `~/.config/gemini-task-bridge` | 発行済み `worker_id`（`workers.json`）の保存先 |
-| `BRIDGE_TRIM_TOOL_CHARS` | `6000` | full 再送時、これより長い古いツール出力を縮める（`0` で縮めない） |
-| `BRIDGE_TOOL_WAIT_STOP_S` | `0`（返さない） | OpenCode のツール実行がこの秒数続いたら Tasks に `stop` を返す |
-| `BRIDGE_HIDE_TOOLS` | （なし） | Gemini に見せない OpenCode ツール名（カンマ区切り、例: `subagent,task`） |
-| `BRIDGE_PROMPT_EXTRA_FILE` | （なし） | 開始プロンプトとサブエージェント用プロンプトの末尾に足す文章のファイル |
+| 変数                       | 既定                           | 意味                                                                                     |
+| -------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------- |
+| `BRIDGE_API_PORT`          | `8790`                         | OpenAI 互換 API のポート                                                                 |
+| `BRIDGE_MCP_PORT`          | `8030`                         | MCP のポート                                                                             |
+| `BRIDGE_DEVICE_NAME`       | `os.hostname()`（正規化済み）  | MCP ツール名のサフィックス（例: `next_job_takebook`）。`""` を明示するとサフィックスなし |
+| `BRIDGE_REUSE_IDLE`        | `1`（有効）                    | `0` にすると新しい会話ごとに必ず新規 Tasks を発行                                        |
+| `BRIDGE_REUSE_QUIET_S`     | `900`                          | 再利用してよい Tasks の条件。その Tasks の会話がこの秒数以上動いていないこと             |
+| `BRIDGE_MENTION`           | （なし）                       | 開始プロンプト先頭に付与するメンション（例: `@Task Bridge(takebook)`）                   |
+| `BRIDGE_MAX_WAIT_S`        | `240`                          | `next_job` のロングポーリング上限秒数（接続が先に切られたら自動で下げる）                |
+| `BRIDGE_JOB_TIMEOUT_S`     | `900`                          | 1 件の返答を待つ上限秒数                                                                 |
+| `BRIDGE_WORKER_STALE_S`    | `180`                          | この秒数ポーリングがないワーカーを stale 扱い                                            |
+| `BRIDGE_IDLE_STOP_S`       | `0`（返さない）                | 仕事がないワーカーに `stop` を返すまでの秒数                                             |
+| `BRIDGE_CHUNK_CHARS`       | `32768`                        | この文字数を超えるジョブはチャンク分割                                                   |
+| `BRIDGE_STATE_DIR`         | `~/.config/gemini-task-bridge` | 発行済み `worker_id`（`workers.json`）の保存先                                           |
+| `BRIDGE_TRIM_TOOL_CHARS`   | `6000`                         | full 再送時、これより長い古いツール出力を縮める（`0` で縮めない）                        |
+| `BRIDGE_TOOL_WAIT_STOP_S`  | `0`（返さない）                | OpenCode のツール実行がこの秒数続いたら Tasks に `stop` を返す                           |
+| `BRIDGE_HIDE_TOOLS`        | （なし）                       | Gemini に見せない OpenCode ツール名（カンマ区切り、例: `subagent,task`）                 |
+| `BRIDGE_PROMPT_EXTRA_FILE` | （なし）                       | 開始プロンプトとサブエージェント用プロンプトの末尾に足す文章のファイル                   |
 
 > **ノート PC / macOS でのヒント**: ネットワーク切替で `os.hostname()` が変わると Gemini 側の MCP ツールキャッシュとずれるため、固定名にしたい場合は `BRIDGE_DEVICE_NAME=my_mac` のように明示指定してください。ツール名を変えたあとは Gemini のカスタムアプリ設定から再同期してください。
 
@@ -89,7 +90,7 @@ npm run fake       # 偽Gemini（Tasks の代わりに手元で動作確認）
       "name": "Gemini Tasks bridge",
       "options": { "baseURL": "http://127.0.0.1:8790/v1", "apiKey": "local" },
       "models": {
-        "task":  { "name": "Gemini Tasks (task)",  "limit": { "context": 1000000, "output": 65536 } },
+        "task": { "name": "Gemini Tasks (task)", "limit": { "context": 1000000, "output": 65536 } },
         "swarm": { "name": "Gemini Tasks (swarm)", "limit": { "context": 1000000, "output": 65536 } },
         "title": { "name": "Local title (no Gemini)", "limit": { "context": 200000, "output": 100 } }
       }
@@ -128,9 +129,7 @@ For anything longer than one line, write a .py or .ps1 file under %LOCALAPPDATA%
 ```json
 {
   "$schema": "https://opencode.ai/v2/cli.json",
-  "plugins": [
-    "file:///path/to/.config/opencode/plugins/gemini-task-bridge-tui/src/tui.tsx"
-  ]
+  "plugins": ["file:///path/to/.config/opencode/plugins/gemini-task-bridge-tui/src/tui.tsx"]
 }
 ```
 
@@ -150,14 +149,14 @@ For anything longer than one line, write a .py or .ps1 file under %LOCALAPPDATA%
 - 8443 が使用中の場合は `BRIDGE_FUNNEL_PORT=10000` で変更できます（Tailscale Funnel は 443・8443・10000 に対応）。
 - Python 3.9 以上と、ログイン済みで MagicDNS・HTTPS 証明書が有効な Tailscale が必要です。
 
-| 変数 | 既定 | 意味 |
-|---|---|---|
-| `BRIDGE_FUNNEL_PORT` | `8443` | Funnel で公開するポート |
-| `BRIDGE_PROXY_PORT` | `8021` | OAuth プロキシのローカルポート |
-| `BRIDGE_PROXY_CONF` | `~/.config/gemini-task-bridge-proxy` | プロキシの設定ディレクトリ（`owner_code` など） |
-| `BRIDGE_KEEP_FUNNEL` | （なし） | `1` にすると終了時に Funnel を閉じない |
-| `BRIDGE_PROXY_SCRIPT` | （同梱） | 外部の `server.py` を使う場合のパス |
-| `TAILSCALE` | `tailscale` | `tailscale` コマンドのパス |
+| 変数                  | 既定                                 | 意味                                            |
+| --------------------- | ------------------------------------ | ----------------------------------------------- |
+| `BRIDGE_FUNNEL_PORT`  | `8443`                               | Funnel で公開するポート                         |
+| `BRIDGE_PROXY_PORT`   | `8021`                               | OAuth プロキシのローカルポート                  |
+| `BRIDGE_PROXY_CONF`   | `~/.config/gemini-task-bridge-proxy` | プロキシの設定ディレクトリ（`owner_code` など） |
+| `BRIDGE_KEEP_FUNNEL`  | （なし）                             | `1` にすると終了時に Funnel を閉じない          |
+| `BRIDGE_PROXY_SCRIPT` | （同梱）                             | 外部の `server.py` を使う場合のパス             |
+| `TAILSCALE`           | `tailscale`                          | `tailscale` コマンドのパス                      |
 
 ## ライセンス
 

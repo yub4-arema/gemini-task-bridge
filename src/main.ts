@@ -16,7 +16,8 @@ import { resolveDeviceName, toolNames } from './tools.ts';
 const env = process.env;
 const num = (v: string | undefined, d: number): number => (v ? Number(v) : d);
 
-const log = (event: string, data: Record<string, unknown>): void => console.log(new Date().toISOString(), event, JSON.stringify(data));
+const log = (event: string, data: Record<string, unknown>): void =>
+  console.log(new Date().toISOString(), event, JSON.stringify(data));
 
 const stateDir = env.BRIDGE_STATE_DIR ?? path.join(os.homedir(), '.config', 'gemini-task-bridge');
 const registry = new WorkerRegistry(path.join(stateDir, 'workers.json'));
@@ -61,7 +62,10 @@ const broker = new Broker({
   chunkChars: num(env.BRIDGE_CHUNK_CHARS, 32768),
   trimToolChars: num(env.BRIDGE_TRIM_TOOL_CHARS, 6000),
   toolWaitStopMs: num(env.BRIDGE_TOOL_WAIT_STOP_S, 0) * 1000,
-  hideTools: (env.BRIDGE_HIDE_TOOLS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  hideTools: (env.BRIDGE_HIDE_TOOLS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   subagentPrompt: (id: string) => subagentPrompt(id, { deviceName, extra: promptExtra }),
   log,
 });

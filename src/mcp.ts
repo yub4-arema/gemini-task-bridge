@@ -36,14 +36,22 @@ export function buildMcpServer(broker: Broker, { deviceName = '' }: { deviceName
         'It records inside the bridge that this worker is active and which job it holds; it changes nothing outside the bridge.',
       inputSchema: {
         worker_id: z.string().min(1).max(64).describe('The worker_id given in the start prompt (a UUID)'),
-        wait_s: z.number().int().min(0).max(900).optional().describe('Seconds to wait for a job; the bridge caps it at its own limit'),
+        wait_s: z
+          .number()
+          .int()
+          .min(0)
+          .max(900)
+          .optional()
+          .describe('Seconds to wait for a job; the bridge caps it at its own limit'),
         resend_full: z.boolean().optional().describe('true: send the job in full even if it continues a conversation'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ worker_id, wait_s, resend_full }) => {
       try {
-        return asText(await broker.nextJob(worker_id, wait_s ?? broker.cfg.maxWaitS, { resendFull: Boolean(resend_full) }));
+        return asText(
+          await broker.nextJob(worker_id, wait_s ?? broker.cfg.maxWaitS, { resendFull: Boolean(resend_full) }),
+        );
       } catch (e) {
         return asError(e);
       }
@@ -148,9 +156,7 @@ export function startMcpHttp(
       }
     }
     const nextJobName = toolNames(deviceName).nextJob;
-    const isLongPoll = msgs.some(
-      (m) => m?.method === 'tools/call' && m.params?.name === nextJobName,
-    );
+    const isLongPoll = msgs.some((m) => m?.method === 'tools/call' && m.params?.name === nextJobName);
     const started = Date.now();
     if (isLongPoll) {
       res.on('close', () => {

@@ -6,7 +6,8 @@ import { Broker } from '../src/broker.ts';
 import type { Broker as BrokerT } from '../src/broker.ts';
 
 // oxlint-disable-next-line typescript/no-explicit-any
-const nextJob = (b: BrokerT, ...args: Parameters<BrokerT['nextJob']>): Promise<Record<string, any>> => b.nextJob(...args);
+const nextJob = (b: BrokerT, ...args: Parameters<BrokerT['nextJob']>): Promise<Record<string, any>> =>
+  b.nextJob(...args);
 
 test('sanitizeDeviceName strips domain suffix, normalizes separators, and caps length', () => {
   assert.equal(sanitizeDeviceName('TakeBook.local'), 'takebook');

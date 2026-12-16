@@ -14,7 +14,11 @@ import { toolNames } from './tools.ts';
 export const MODELS = [{ id: 'task' }, { id: 'swarm' }, { id: 'title' }];
 
 function modelId(model: unknown): string {
-  return String(model ?? '').split('/').at(-1) ?? '';
+  return (
+    String(model ?? '')
+      .split('/')
+      .at(-1) ?? ''
+  );
 }
 
 // A short title from the last user message, so title requests never take a Tasks session.
@@ -27,7 +31,10 @@ export function localTitle(messages: RawMessage[] | null | undefined): string {
       .map((p) => p.text)
       .join(' ');
   }
-  const text = String(raw ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = String(raw ?? '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!text) return 'New session';
   return text.length > 50 ? text.slice(0, 50).trimEnd() + '…' : text;
 }
@@ -206,7 +213,11 @@ export function startOpenAiHttp(
     const { promise, cancel, workerId, waitingForNewTasks, resumeNeeded, resumeWorkerId } =
       mid === 'title'
         ? {
-            promise: Promise.resolve<JobResult>({ content: localTitle(reqBody.messages), tool_calls: [], finish_reason: 'stop' }),
+            promise: Promise.resolve<JobResult>({
+              content: localTitle(reqBody.messages),
+              tool_calls: [],
+              finish_reason: 'stop',
+            }),
             cancel: () => {},
             workerId: null,
             waitingForNewTasks: false,
@@ -239,7 +250,13 @@ export function startOpenAiHttp(
       const chunk = (delta: Record<string, unknown>, finish_reason: string | null = null) =>
         res.write(
           'data: ' +
-            JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason }] }) +
+            JSON.stringify({
+              id,
+              object: 'chat.completion.chunk',
+              created,
+              model,
+              choices: [{ index: 0, delta, finish_reason }],
+            }) +
             '\n\n',
         );
       if (waitingForNewTasks && workerId) {
@@ -270,7 +287,9 @@ export function startOpenAiHttp(
         res.write('data: [DONE]\n\n');
       } catch (e) {
         const err = e as Partial<BridgeError>;
-        res.write('data: ' + JSON.stringify({ error: { message: err.message, code: err.code ?? 'internal' } }) + '\n\n');
+        res.write(
+          'data: ' + JSON.stringify({ error: { message: err.message, code: err.code ?? 'internal' } }) + '\n\n',
+        );
       } finally {
         finished = true;
         clearInterval(ka);

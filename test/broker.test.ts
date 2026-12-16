@@ -34,7 +34,11 @@ test('first request is full, next is a delta on the same worker', async () => {
   // OpenCode sends back the assistant turn (args re-serialised with spaces) plus the tool result.
   const m2 = [
     ...m1,
-    { role: 'assistant', content: null, tool_calls: [{ id: call.id, type: 'function', function: { name: 'bash', arguments: '{ "command": "ls" }' } }] },
+    {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: call.id, type: 'function', function: { name: 'bash', arguments: '{ "command": "ls" }' } }],
+    },
     { role: 'tool', tool_call_id: call.id, content: 'a.txt' },
   ];
   const r2 = b.submitRequest({ messages: m2, tools });
@@ -46,7 +50,6 @@ test('first request is full, next is a delta on the same worker', async () => {
   b.submitResult({ job_id: j2.job_id, content: 'done' });
   assert.equal((await r2.promise).content, 'done');
 });
-
 
 test('next_job is repeatable and submit is idempotent', async () => {
   const b = mk();
@@ -63,11 +66,13 @@ test('unknown tool names are refused so Gemini can fix them', async () => {
   const b = mk();
   const r = b.submitRequest({ messages: [sys, { role: 'user', content: 'q' }], tools });
   const j = await nextJob(b, 'W1', 1);
-  assert.throws(() => b.submitResult({ job_id: j.job_id, tool_calls: [{ name: 'rm_all', arguments: {} }] }), /unknown_tool|not in this job/);
+  assert.throws(
+    () => b.submitResult({ job_id: j.job_id, tool_calls: [{ name: 'rm_all', arguments: {} }] }),
+    /unknown_tool|not in this job/,
+  );
   b.submitResult({ job_id: j.job_id, content: 'fine' });
   await r.promise;
 });
-
 
 test('idle replies are short; workers are never told to stop unless it is turned on', async () => {
   let t = 1_000_000;
@@ -98,7 +103,6 @@ test('a job times out and the client gets an error', async () => {
   const r = b.submitRequest({ messages: [sys, { role: 'user', content: 'q' }], tools });
   await assert.rejects(r.promise, /did not answer/);
 });
-
 
 test('large payloads are split into parts', async () => {
   const b = mk({ chunkChars: 100 });
@@ -166,7 +170,10 @@ test('swarm only adds a flag; the conversation stays on one worker with deltas',
   assert.equal(j2.use_swarm, true);
   b.submitResult({ job_id: j2.job_id, content: 'done' });
   await r.promise;
-  const r3 = b.submitRequest({ messages: [...m2, { role: 'assistant', content: 'done' }, { role: 'user', content: 'small fix' }], tools });
+  const r3 = b.submitRequest({
+    messages: [...m2, { role: 'assistant', content: 'done' }, { role: 'user', content: 'small fix' }],
+    tools,
+  });
   const j3 = await nextJob(b, 'W1', 1);
   assert.equal(j3.mode, 'delta');
   assert.equal(j3.use_swarm, undefined);
@@ -193,7 +200,10 @@ test('release moves a conversation to a new Tasks', async () => {
   const u = { role: 'user', content: 'A' };
   await turn(b, 'W1', [sys, u], 'a');
   assert.deepEqual(b.release('W1'), { released: true });
-  const r = b.submitRequest({ messages: [sys, u, { role: 'assistant', content: 'a' }, { role: 'user', content: 'B' }], tools });
+  const r = b.submitRequest({
+    messages: [sys, u, { role: 'assistant', content: 'a' }, { role: 'user', content: 'B' }],
+    tools,
+  });
   assert.equal((await nextJob(b, 'W1', 0)).status, 'idle');
   const j = await nextJob(b, 'W2', 1);
   assert.equal(j.mode, 'full');
@@ -208,7 +218,10 @@ test('a paused worker keeps its conversation; the job waits for it', async () =>
   await turn(b, 'W1', [sys, u], 'a');
   t += 5000; // W1 has gone quiet; W2 is around
   await nextJob(b, 'W2', 0);
-  const r = b.submitRequest({ messages: [sys, u, { role: 'assistant', content: 'a' }, { role: 'user', content: 'more' }], tools });
+  const r = b.submitRequest({
+    messages: [sys, u, { role: 'assistant', content: 'a' }, { role: 'user', content: 'more' }],
+    tools,
+  });
   assert.equal((await nextJob(b, 'W2', 0)).status, 'idle');
   const j = await nextJob(b, 'W1', 1); // the user resumes the same Tasks
   assert.equal(j.mode, 'delta');
@@ -241,7 +254,10 @@ test('after a cancel the next request stays a delta on the same worker, and says
   b.submitResult({ job_id: j2.job_id, content: 'ok' });
   await r2.promise;
   // ...only once.
-  const r3 = b.submitRequest({ messages: [...m2, { role: 'assistant', content: 'ok' }, { role: 'user', content: 'B' }], tools });
+  const r3 = b.submitRequest({
+    messages: [...m2, { role: 'assistant', content: 'ok' }, { role: 'user', content: 'B' }],
+    tools,
+  });
   const j3 = await nextJob(b, 'W1', 1);
   assert.equal(j3.after_cancelled_job, undefined);
   b.submitResult({ job_id: j3.job_id, content: 'b' });
@@ -253,10 +269,28 @@ test('the client sending back our own turn in another form still continues with 
   const m1 = [sys, { role: 'user', content: 'edit it' }];
   const r1 = b.submitRequest({ messages: m1, tools });
   const j1 = await nextJob(b, 'W1', 1);
-  b.submitResult({ job_id: j1.job_id, content: 'Editing.  ', tool_calls: [{ name: 'bash', arguments: { command: 'sed x' } }] });
+  b.submitResult({
+    job_id: j1.job_id,
+    content: 'Editing.  ',
+    tool_calls: [{ name: 'bash', arguments: { command: 'sed x' } }],
+  });
   const call = (await r1.promise).tool_calls[0];
   // OpenCode stores the call with its own defaults filled in and drops the text.
-  const m2 = [...m1, { role: 'assistant', content: '', tool_calls: [{ id: 'other', type: 'function', function: { name: 'bash', arguments: '{"command":"sed x","timeout":120000}' } }] }, { role: 'tool', tool_call_id: 'other', content: 'ok' }];
+  const m2 = [
+    ...m1,
+    {
+      role: 'assistant',
+      content: '',
+      tool_calls: [
+        {
+          id: 'other',
+          type: 'function',
+          function: { name: 'bash', arguments: '{"command":"sed x","timeout":120000}' },
+        },
+      ],
+    },
+    { role: 'tool', tool_call_id: 'other', content: 'ok' },
+  ];
   const r2 = b.submitRequest({ messages: m2, tools });
   const j2 = await nextJob(b, 'W1', 1);
   assert.equal(j2.mode, 'delta');
@@ -271,8 +305,14 @@ test('hidden tools are not offered', async () => {
   const two = [...tools, { type: 'function', function: { name: 'subagent', parameters: { type: 'object' } } }];
   const r = b.submitRequest({ messages: [sys, { role: 'user', content: 'x' }], tools: two });
   const j = await nextJob(b, 'W1', 1);
-  assert.deepEqual(j.tools.map((t: { name: string }) => t.name), ['bash']);
-  assert.throws(() => b.submitResult({ job_id: j.job_id, tool_calls: [{ name: 'subagent', arguments: {} }] }), /not in this job/);
+  assert.deepEqual(
+    j.tools.map((t: { name: string }) => t.name),
+    ['bash'],
+  );
+  assert.throws(
+    () => b.submitResult({ job_id: j.job_id, tool_calls: [{ name: 'subagent', arguments: {} }] }),
+    /not in this job/,
+  );
   b.submitResult({ job_id: j.job_id, content: 'ok' });
   await r.promise;
 });
@@ -281,7 +321,10 @@ test('resend_full turns a delta into the whole conversation', async () => {
   const b = mk();
   const u = { role: 'user', content: 'A' };
   await turn(b, 'W1', [sys, u], 'a');
-  const r = b.submitRequest({ messages: [sys, u, { role: 'assistant', content: 'a' }, { role: 'user', content: 'B' }], tools });
+  const r = b.submitRequest({
+    messages: [sys, u, { role: 'assistant', content: 'a' }, { role: 'user', content: 'B' }],
+    tools,
+  });
   const j = await nextJob(b, 'W1', 1, { resendFull: true });
   assert.equal(j.mode, 'full');
   assert.equal(j.messages.length, 3);
@@ -292,8 +335,19 @@ test('resend_full turns a delta into the whole conversation', async () => {
 test('full resends cut long tool outputs from older turns, not recent ones', async () => {
   const b = mk({ trimToolChars: 300, trimKeepRecent: 2 });
   const big = 'x'.repeat(1000);
-  const call = (id: string) => ({ role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name: 'bash', arguments: '{}' } }] });
-  const msgs = [sys, { role: 'user', content: 'go' }, call('c1'), { role: 'tool', tool_call_id: 'c1', content: big }, call('c2'), { role: 'tool', tool_call_id: 'c2', content: big }];
+  const call = (id: string) => ({
+    role: 'assistant',
+    content: '',
+    tool_calls: [{ id, type: 'function', function: { name: 'bash', arguments: '{}' } }],
+  });
+  const msgs = [
+    sys,
+    { role: 'user', content: 'go' },
+    call('c1'),
+    { role: 'tool', tool_call_id: 'c1', content: big },
+    call('c2'),
+    { role: 'tool', tool_call_id: 'c2', content: big },
+  ];
   const r = b.submitRequest({ messages: msgs, tools });
   const j = await nextJob(b, 'W1', 1);
   assert.equal(j.mode, 'full');
@@ -306,7 +360,12 @@ test('full resends cut long tool outputs from older turns, not recent ones', asy
 
 test('split jobs say where the newest message starts', async () => {
   const b = mk({ chunkChars: 200 });
-  const msgs = [sys, { role: 'user', content: 'q'.repeat(900) }, { role: 'assistant', content: 'ok' }, { role: 'user', content: 'last one' }];
+  const msgs = [
+    sys,
+    { role: 'user', content: 'q'.repeat(900) },
+    { role: 'assistant', content: 'ok' },
+    { role: 'user', content: 'last one' },
+  ];
   const r = b.submitRequest({ messages: msgs, tools });
   const j = await nextJob(b, 'W1', 1);
   assert.equal(j.latest_role, 'user');
@@ -335,7 +394,15 @@ test('idle says what the conversation waits for; with the tool-wait stop turned 
   const stop = await nextJob(b, 'W1', 0);
   assert.equal(stop.status, 'stop');
   assert.match(stop.reason, /bash/);
-  const m2 = [...m1, { role: 'assistant', content: null, tool_calls: [{ id: call.id, type: 'function', function: { name: 'bash', arguments: call.arguments } }] }, { role: 'tool', tool_call_id: call.id, content: 'done' }];
+  const m2 = [
+    ...m1,
+    {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: call.id, type: 'function', function: { name: 'bash', arguments: call.arguments } }],
+    },
+    { role: 'tool', tool_call_id: call.id, content: 'done' },
+  ];
   const r2 = b.submitRequest({ messages: m2, tools });
   assert.equal(r2.resumeNeeded, true);
   assert.equal(r2.resumeWorkerId, 'W1');
@@ -343,7 +410,10 @@ test('idle says what the conversation waits for; with the tool-wait stop turned 
   assert.equal(j2.mode, 'delta');
   b.submitResult({ job_id: j2.job_id, content: 'ok' });
   await r2.promise;
-  const r3 = b.submitRequest({ messages: [...m2, { role: 'assistant', content: 'ok' }, { role: 'user', content: 'x' }], tools });
+  const r3 = b.submitRequest({
+    messages: [...m2, { role: 'assistant', content: 'ok' }, { role: 'user', content: 'x' }],
+    tools,
+  });
   assert.equal(r3.resumeNeeded, false);
   const j3 = await nextJob(b, 'W1', 0);
   b.submitResult({ job_id: j3.job_id, content: 'y' });
@@ -370,7 +440,15 @@ test('ids not issued by the bridge are refused, and the issued one gets the job'
   assert.equal(j.mode, 'full');
   b.submitResult({ job_id: j.job_id, content: 'a' });
   await r.promise;
-  const r2 = b.submitRequest({ messages: [sys, { role: 'user', content: 'A' }, { role: 'assistant', content: 'a' }, { role: 'user', content: 'B' }], tools });
+  const r2 = b.submitRequest({
+    messages: [
+      sys,
+      { role: 'user', content: 'A' },
+      { role: 'assistant', content: 'a' },
+      { role: 'user', content: 'B' },
+    ],
+    tools,
+  });
   const j2 = await nextJob(b, 'uuid-1', 1);
   assert.equal(j2.mode, 'delta');
   b.submitResult({ job_id: j2.job_id, content: 'b' });
@@ -479,7 +557,15 @@ test('an OpenCode sub-agent gets its own sub-agent worker, started by the parent
   assert.equal(other.workerId, 'W2');
 
   // The child's next turn goes to the same sub-agent as a delta.
-  const c2 = [...c1, { role: 'assistant', content: '', tool_calls: [{ id: ccall.id, type: 'function', function: { name: 'bash', arguments: ccall.arguments } }] }, { role: 'tool', tool_call_id: ccall.id, content: 'x.js' }];
+  const c2 = [
+    ...c1,
+    {
+      role: 'assistant',
+      content: '',
+      tool_calls: [{ id: ccall.id, type: 'function', function: { name: 'bash', arguments: ccall.arguments } }],
+    },
+    { role: 'tool', tool_call_id: ccall.id, content: 'x.js' },
+  ];
   const rc2 = b.submitRequest({ messages: c2, tools, sessionId: 'ses_C', parentSessionId: 'ses_P' });
   assert.equal(rc2.workerId, sub);
   assert.equal((await nextJob(b, 'W1', 0)).status, 'idle', 'the parent is not asked again');
@@ -492,7 +578,15 @@ test('an OpenCode sub-agent gets its own sub-agent worker, started by the parent
   assert.equal((await nextJob(b, sub, 1)).status, 'stop');
 
   // The parent gets the sub-agent's answer and continues with a delta.
-  const m2 = [...m1, { role: 'assistant', content: null, tool_calls: [{ id: call.id, type: 'function', function: { name: 'bash', arguments: call.arguments } }] }, { role: 'tool', tool_call_id: call.id, content: 'found in x.js' }];
+  const m2 = [
+    ...m1,
+    {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: call.id, type: 'function', function: { name: 'bash', arguments: call.arguments } }],
+    },
+    { role: 'tool', tool_call_id: call.id, content: 'found in x.js' },
+  ];
   const r2 = b.submitRequest({ messages: m2, tools, sessionId: 'ses_P' });
   const j2 = await nextJob(b, 'W1', 1);
   assert.equal(j2.mode, 'delta');
@@ -510,7 +604,12 @@ test('if the sub-agent never shows up, the parent is asked again and the job goe
   const j1 = await nextJob(b, 'W1', 0);
   b.submitResult({ job_id: j1.job_id, content: 'hi' });
   await r1.promise;
-  const rc = b.submitRequest({ messages: [sys, { role: 'user', content: 'CHILD' }], tools, sessionId: 'ses_C', parentSessionId: 'ses_P' });
+  const rc = b.submitRequest({
+    messages: [sys, { role: 'user', content: 'CHILD' }],
+    tools,
+    sessionId: 'ses_C',
+    parentSessionId: 'ses_P',
+  });
   const first = await nextJob(b, 'W1', 0);
   assert.equal(first.status, 'start_subagent');
   t += 60_000;
@@ -554,7 +653,11 @@ test('the start prompt the bridge put in a reply is cut out before hashing and b
   b.submitResult({ job_id: j1.job_id, content: 'answer' });
   await r1.promise;
   // OpenCode sends back what it showed: the note followed by Gemini's answer.
-  const m2 = [...m1, { role: 'assistant', content: bridgeNote('paste this\n```text\nYou are a worker\n```') + 'answer' }, { role: 'user', content: 'next' }];
+  const m2 = [
+    ...m1,
+    { role: 'assistant', content: bridgeNote('paste this\n```text\nYou are a worker\n```') + 'answer' },
+    { role: 'user', content: 'next' },
+  ];
   const r2 = b.submitRequest({ messages: m2, tools, sessionId: 'ses_N' });
   const j2 = await nextJob(b, 'W1', 1);
   assert.equal(j2.mode, 'delta');
@@ -573,7 +676,12 @@ test('reuseIdle=true leaves a recently active conversation its Tasks; a second w
   assert.deepEqual(b.state().waiting_for_new_tasks, ['W2']);
   // A comes back: still W1, still a delta.
   const rA = b.submitRequest({
-    messages: [sys, { role: 'user', content: 'A' }, { role: 'assistant', content: 'a' }, { role: 'user', content: 'A2' }],
+    messages: [
+      sys,
+      { role: 'user', content: 'A' },
+      { role: 'assistant', content: 'a' },
+      { role: 'user', content: 'A2' },
+    ],
     tools,
     sessionId: 'ses_A',
   });
@@ -603,12 +711,22 @@ test('two conversations at once: each has its own Tasks and both long-polls wake
   const w2 = nextJob(b, 'W2', 5);
   await new Promise((res) => setTimeout(res, 50));
   const rB2 = b.submitRequest({
-    messages: [sys, { role: 'user', content: 'B' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'B2' }],
+    messages: [
+      sys,
+      { role: 'user', content: 'B' },
+      { role: 'assistant', content: 'b' },
+      { role: 'user', content: 'B2' },
+    ],
     tools,
     sessionId: 'ses_B',
   });
   const rA2 = b.submitRequest({
-    messages: [sys, { role: 'user', content: 'A' }, { role: 'assistant', content: 'a' }, { role: 'user', content: 'A2' }],
+    messages: [
+      sys,
+      { role: 'user', content: 'A' },
+      { role: 'assistant', content: 'a' },
+      { role: 'user', content: 'A2' },
+    ],
     tools,
     sessionId: 'ses_A',
   });
@@ -631,7 +749,12 @@ test('a second next_job for the same Tasks (a dropped call plus its retry) still
   const retry = nextJob(b, 'W1', 5);
   await new Promise((res) => setTimeout(res, 50));
   const r = b.submitRequest({
-    messages: [sys, { role: 'user', content: 'A' }, { role: 'assistant', content: 'a' }, { role: 'user', content: 'A2' }],
+    messages: [
+      sys,
+      { role: 'user', content: 'A' },
+      { role: 'assistant', content: 'a' },
+      { role: 'user', content: 'A2' },
+    ],
     tools,
   });
   const [x, y] = await Promise.all([dropped, retry]);

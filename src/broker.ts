@@ -277,11 +277,13 @@ export class Broker {
       throw new BridgeError('bad_request', 'messages is empty');
     }
     const { system, convo } = splitSystem(messages);
-    const toolDefs: ToolDef[] = (tools ?? []).map((t) => ({
-      name: (t.function?.name ?? t.name) as string,
-      description: t.function?.description ?? t.description ?? '',
-      parameters: t.function?.parameters ?? t.parameters ?? {},
-    })).filter((t) => !this.cfg.hideTools.includes(t.name));
+    const toolDefs: ToolDef[] = (tools ?? [])
+      .map((t) => ({
+        name: (t.function?.name ?? t.name) as string,
+        description: t.function?.description ?? t.description ?? '',
+        parameters: t.function?.parameters ?? t.parameters ?? {},
+      }))
+      .filter((t) => !this.cfg.hideTools.includes(t.name));
     const hashes = chainHashes(convo);
     const systemHash = sha256(system);
     const toolsHash = sha256(stableStringify(toolDefs));
@@ -299,7 +301,13 @@ export class Broker {
       }
       let sw = lane.workerId ? this.subWorkers.get(lane.workerId) : undefined;
       if (!sw) {
-        sw = { id: 'sub-' + randomUUID(), parentWorkerId: parent.workerId as string, laneId: lane.id, state: 'pending', notifiedAt: 0 };
+        sw = {
+          id: 'sub-' + randomUUID(),
+          parentWorkerId: parent.workerId as string,
+          laneId: lane.id,
+          state: 'pending',
+          notifiedAt: 0,
+        };
         this.subWorkers.set(sw.id, sw);
         lane.workerId = sw.id;
       }
@@ -368,7 +376,14 @@ export class Broker {
     this.jobs.set(job.id, job);
     this.#encodeChunks(job);
     this.#dispatch(job);
-    this.log('request', { job: job.id, lane: job.laneId, mode, payload: payload.mode, convo: convo.length, ...(payload.subagent ? { subagent_of: payload.subagent.parent_conversation_id } : {}) });
+    this.log('request', {
+      job: job.id,
+      lane: job.laneId,
+      mode,
+      payload: payload.mode,
+      convo: convo.length,
+      ...(payload.subagent ? { subagent_of: payload.subagent.parent_conversation_id } : {}),
+    });
     // The Tasks for this conversation stopped (told to stop, or gone quiet): it has to be told to go on.
     const workerId = job.workerId!; // set by #dispatch
     const resumeNeeded = !this.minted.has(workerId) && this.#needsResume(workerId);
@@ -413,7 +428,10 @@ export class Broker {
     }
     const sw = this.subWorkers.get(workerId);
     if (!sw && this.cfg.isKnownWorker && !this.cfg.isKnownWorker(workerId)) {
-      throw new BridgeError('unknown_worker', 'This worker_id is not registered. Use the worker_id from the start prompt.');
+      throw new BridgeError(
+        'unknown_worker',
+        'This worker_id is not registered. Use the worker_id from the start prompt.',
+      );
     }
     if (sw?.state === 'done' && !this.#jobFor(workerId)) {
       return { status: 'stop', reason: 'this sub-agent conversation has ended' };
@@ -434,7 +452,10 @@ export class Broker {
       }
       if (sw && this.#subFinished(sw) && this.now() - this.lanes.get(sw.laneId)!.lastActive >= this.cfg.subDoneWaitMs) {
         sw.state = 'done';
-        return { status: 'stop', reason: 'the sub-agent conversation has ended; finish now and tell the main agent in one line' };
+        return {
+          status: 'stop',
+          reason: 'the sub-agent conversation has ended; finish now and tell the main agent in one line',
+        };
       }
       const left = deadline - this.now();
       if (left <= 0) break;
@@ -456,7 +477,12 @@ export class Broker {
     }
     const quiet = this.now() - w.lastJobAt;
     const waiting = this.#waitingFor(w.id);
-    if (!sw && this.cfg.toolWaitStopMs && waiting.conversation === 'opencode_running_tools' && waiting.since_s * 1000 >= this.cfg.toolWaitStopMs) {
+    if (
+      !sw &&
+      this.cfg.toolWaitStopMs &&
+      waiting.conversation === 'opencode_running_tools' &&
+      waiting.since_s * 1000 >= this.cfg.toolWaitStopMs
+    ) {
       // A long command in OpenCode: stop rather than spend steps on idle calls.
       w.stopped = true;
       return {
@@ -520,7 +546,8 @@ export class Broker {
     if (lane) {
       lane.lastToolNames = calls.map((c) => c.name);
       const assistant: ChatMessage = { role: 'assistant', content: result.content.trim() };
-      if (calls.length) assistant.tool_calls = calls.map((c) => ({ ...c, arguments: stableStringify(JSON.parse(c.arguments)) }));
+      if (calls.length)
+        assistant.tool_calls = calls.map((c) => ({ ...c, arguments: stableStringify(JSON.parse(c.arguments)) }));
       const history = assistant.content || calls.length ? [...job.convo, assistant] : [...job.convo];
       lane.hashes = chainHashes(history);
       lane.sentLen = history.length;
@@ -565,7 +592,9 @@ export class Broker {
         lane: w.laneId,
         last_seen_s_ago: Math.round((this.now() - w.lastSeen) / 1000),
         stale: this.#isStale(w),
-        waiting_jobs: [...this.jobs.values()].filter((j) => j.workerId === w.id && j.status === 'assigned' && !j.fetchedAt).length,
+        waiting_jobs: [...this.jobs.values()].filter(
+          (j) => j.workerId === w.id && j.status === 'assigned' && !j.fetchedAt,
+        ).length,
       })),
       lanes: [...this.lanes.values()].map((l) => ({
         id: l.id,
@@ -666,11 +695,7 @@ export class Broker {
       if (this.#jobFor(w.id)) continue;
       if (this.#workerInUse(w.id)) continue;
       const isWaiting = this.waiters.has(w.id);
-      if (
-        !best ||
-        (isWaiting && !bestWaiting) ||
-        (isWaiting === bestWaiting && w.lastSeen > best.lastSeen)
-      ) {
+      if (!best || (isWaiting && !bestWaiting) || (isWaiting === bestWaiting && w.lastSeen > best.lastSeen)) {
         best = w;
         bestWaiting = isWaiting;
       }
@@ -704,7 +729,8 @@ export class Broker {
     let i = 0;
     while (i < lane.sentLen && i < hashes.length && hashes[i] === lane.hashes[i]) i++;
     if (i >= lane.sentLen) return { ...base, reason: 'unknown' };
-    if (hashes.length < lane.sentLen && i === hashes.length) return { ...base, reason: 'conversation got shorter (undo)' };
+    if (hashes.length < lane.sentLen && i === hashes.length)
+      return { ...base, reason: 'conversation got shorter (undo)' };
     return { ...base, reason: 'an earlier message changed', first_changed: i, role: convo[i]?.role ?? null };
   }
 
@@ -904,7 +930,10 @@ export class Broker {
       part,
       parts: job.chunks.length,
       payload_json_part: job.chunks[part],
-      note: part + 1 < job.chunks.length ? `call ${this.tools.getJobChunk} with part ${part + 1}; join the parts in order and parse as JSON` : 'last part',
+      note:
+        part + 1 < job.chunks.length
+          ? `call ${this.tools.getJobChunk} with part ${part + 1}; join the parts in order and parse as JSON`
+          : 'last part',
     };
   }
 

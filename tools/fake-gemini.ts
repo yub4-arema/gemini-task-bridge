@@ -53,7 +53,8 @@ async function call(name: string, args: Record<string, unknown>): Promise<Reply>
 async function readJob(first: Reply): Promise<Job> {
   if (first.parts === undefined) return first as unknown as Job;
   let json = first.payload_json_part ?? '';
-  for (let p = 1; p < first.parts; p++) json += (await call(toolGetChunk, { job_id: first.job_id, part: p })).payload_json_part;
+  for (let p = 1; p < first.parts; p++)
+    json += (await call(toolGetChunk, { job_id: first.job_id, part: p })).payload_json_part;
   return { ...(JSON.parse(json) as JobPayload), job_id: first.job_id!, request_mode: first.request_mode };
 }
 
@@ -71,13 +72,23 @@ function decide(job: Job, workerId: string, isSub: boolean): Answer {
     if (last?.role === 'user' && shell) {
       return { content: '', tool_calls: [{ name: shell, arguments: { command: 'ls', description: 'List files' } }] };
     }
-    return { content: `fake-gemini sub-agent ${workerId} (parent conversation ${job.subagent?.parent_conversation_id}) found: ${String(last?.content ?? '').slice(0, 80)}` };
+    return {
+      content: `fake-gemini sub-agent ${workerId} (parent conversation ${job.subagent?.parent_conversation_id}) found: ${String(last?.content ?? '').slice(0, 80)}`,
+    };
   }
   // OpenCode 1.x calls its sub-agent tool "task", V2 calls it "subagent".
   if (last?.role === 'user' && /subagent|サブエージェント/i.test(last.content ?? '')) {
     const args = { description: 'Look around', prompt: 'List what is in this folder' };
-    if (tools.includes('subagent')) return { content: 'Starting a sub-agent.', tool_calls: [{ name: 'subagent', arguments: { ...args, agent: 'general' } }] };
-    if (tools.includes('task')) return { content: 'Starting a sub-agent.', tool_calls: [{ name: 'task', arguments: { ...args, subagent_type: 'general' } }] };
+    if (tools.includes('subagent'))
+      return {
+        content: 'Starting a sub-agent.',
+        tool_calls: [{ name: 'subagent', arguments: { ...args, agent: 'general' } }],
+      };
+    if (tools.includes('task'))
+      return {
+        content: 'Starting a sub-agent.',
+        tool_calls: [{ name: 'task', arguments: { ...args, subagent_type: 'general' } }],
+      };
   }
   if (last?.role === 'tool') {
     return { content: `fake-gemini (${workerId}) saw the tool result: ${String(last.content).slice(0, 120)}` };
@@ -86,7 +97,9 @@ function decide(job: Job, workerId: string, isSub: boolean): Answer {
   if (bash && /run|echo|実行/i.test(last?.content ?? '')) {
     return {
       content: 'Running it.',
-      tool_calls: [{ name: 'bash', arguments: { command: 'echo hello-from-fake-gemini', description: 'Print a test line' } }],
+      tool_calls: [
+        { name: 'bash', arguments: { command: 'echo hello-from-fake-gemini', description: 'Print a test line' } },
+      ],
     };
   }
   return { content: `fake-gemini (${workerId}) reply #${transcript.filter((m) => m.role === 'user').length}` };
@@ -103,7 +116,9 @@ async function runWorker(workerId: string, isSub = false): Promise<void> {
       return;
     }
     if (r.status === 'start_subagent') {
-      console.log(`[${workerId}] start_subagent ${r.subagent_worker_id} conv=${r.conversation_id} parent=${r.parent_conversation_id}`);
+      console.log(
+        `[${workerId}] start_subagent ${r.subagent_worker_id} conv=${r.conversation_id} parent=${r.parent_conversation_id}`,
+      );
       runWorker(r.subagent_worker_id!, true).catch((e) => console.log(`[${r.subagent_worker_id}] error ${e.message}`));
       continue;
     }
@@ -114,8 +129,18 @@ async function runWorker(workerId: string, isSub = false): Promise<void> {
     const job = await readJob(r);
     const size = JSON.stringify(job).length;
     const n = job.mode === 'full' ? (job.messages ?? []).length : (job.messages_delta ?? []).length;
-    console.log(`[${workerId}] ${job.job_id} conv=${job.conversation_id} mode=${job.mode} request=${job.request_mode}${job.use_swarm ? ' use_swarm' : ''}${job.subagent ? ' subagent_of=' + job.subagent.parent_conversation_id : ''}${job.after_cancelled_job ? ' after_cancelled=' + job.after_cancelled_job : ''} messages=${n} chars=${size}`);
-    if (job.mode === 'full' && process.env.FAKE_LOG_TOOLS) console.log('  tools:', JSON.stringify((job.tools ?? []).filter((t) => process.env.FAKE_LOG_TOOLS === '1' ? true : t.name === process.env.FAKE_LOG_TOOLS).map((t) => process.env.FAKE_LOG_TOOLS === '1' ? t.name : t)));
+    console.log(
+      `[${workerId}] ${job.job_id} conv=${job.conversation_id} mode=${job.mode} request=${job.request_mode}${job.use_swarm ? ' use_swarm' : ''}${job.subagent ? ' subagent_of=' + job.subagent.parent_conversation_id : ''}${job.after_cancelled_job ? ' after_cancelled=' + job.after_cancelled_job : ''} messages=${n} chars=${size}`,
+    );
+    if (job.mode === 'full' && process.env.FAKE_LOG_TOOLS)
+      console.log(
+        '  tools:',
+        JSON.stringify(
+          (job.tools ?? [])
+            .filter((t) => (process.env.FAKE_LOG_TOOLS === '1' ? true : t.name === process.env.FAKE_LOG_TOOLS))
+            .map((t) => (process.env.FAKE_LOG_TOOLS === '1' ? t.name : t)),
+        ),
+      );
     if (delayS) await new Promise((res) => setTimeout(res, delayS * 1000));
     const reply = decide(job, workerId, isSub);
     const sub = await call(toolSubmitResult, { job_id: job.job_id, ...reply });
