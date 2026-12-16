@@ -38,6 +38,19 @@ pnpm start     # ブリッジ単体
 2. OpenCode の最初の返答に出る開始プロンプトを、Gemini の新しい Tasks に貼る（会話 1 つにつき Tasks 1 つ）
 3. モデルは `gemini-bridge/task`・`gemini-bridge/swarm`。`gemini-bridge/title` はローカルで答える
 
+## Orca で使う
+
+ブリッジと同じマシンにある Orca のワークスペースで、OpenCode 2 の CLI を使う。[Orca の対応エージェント](https://orca.dev/docs/agents/supported)
+
+1. 対象ワークツリーのルートに [`opencode.example.json`](opencode.example.json) を `opencode.json` としてコピーする。すでに `opencode.json` や `opencode.jsonc` があれば、例の設定を既存ファイルに追加する。`BRIDGE_API_PORT` を変えている場合は `baseURL` のポートも合わせる。`apiKey: "local"` はローカル接続用の固定値。Gemini 側は上のカスタムアプリと OAuth の設定を使う。
+2. ブリッジを上の手順で起動し、対象ワークツリーから次のコマンドで Orca の OpenCode タブを開く。Linux 以外では `orca-ide` を `orca` に置き換える。
+
+   ```bash
+   orca-ide agent launch --agent opencode --surface terminal
+   ```
+
+3. モデルが `gemini-bridge/task` であることを確認し、OpenCode に依頼を送る。最初の返答に表示される開始プロンプトを Gemini の新しい Tasks に貼る。Tasks が返した結果は同じ OpenCode タブに表示される。Tasks からの応答が `BRIDGE_JOB_TIMEOUT_S` を超えると、OpenCode にタイムアウトが表示される。OpenCode が再試行中なら、最新の開始プロンプトを使うか、OpenCode で現在の依頼を中断する。
+
 ## 管理 API
 
 `http://127.0.0.1:8790` で受ける。
