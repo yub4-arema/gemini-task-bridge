@@ -1,4 +1,4 @@
-// Worker ids for Tasks sessions. Each Tasks gets a random UUID from POST /admin/workers;
+// Worker ids for Tasks sessions. Each new Tasks gets a random UUID when the broker mints a worker;
 // next_job refuses any other id, so a sub-agent or a typo cannot pose as a worker.
 // The list is kept in a small JSON file so a restart of the bridge keeps old Tasks working.
 // The file's shape is WorkerRegistryFile in proto/gemini_task_bridge/v1/workers.proto.
