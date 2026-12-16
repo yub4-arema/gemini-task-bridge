@@ -74,7 +74,6 @@ const apiPort = num(env.BRIDGE_API_PORT, 8790);
 const mcpPort = num(env.BRIDGE_MCP_PORT, 8030);
 await startOpenAiHttp(broker, {
   port: apiPort,
-  log,
   events,
   getPrompt,
   getLastMinted: () => lastMintedWorkerId,

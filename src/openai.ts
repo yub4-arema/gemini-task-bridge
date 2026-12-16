@@ -3,7 +3,7 @@ import type { EventEmitter } from 'node:events';
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { BridgeError } from './broker.ts';
-import type { Broker, BrokerEventType, JobResult, LogFn, OpenAiTool, ResultToolCall } from './broker.ts';
+import type { Broker, BrokerEventType, JobResult, OpenAiTool, ResultToolCall } from './broker.ts';
 import type { RawMessage } from './hash.ts';
 import { bridgeNote } from './hash.ts';
 import { toolNames } from './tools.ts';
@@ -73,7 +73,6 @@ export interface OpenAiHttpOptions {
   host?: string;
   port?: number;
   keepaliveMs?: number;
-  log?: LogFn;
   events?: EventEmitter | null;
   getPrompt?: ((workerId: string) => string) | null;
   getLastMinted?: () => string | null;
