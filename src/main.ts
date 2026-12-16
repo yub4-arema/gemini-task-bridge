@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Starts the OpenAI-compatible endpoint for OpenCode and the MCP endpoint for Tasks in Gemini.
+import { config } from 'dotenv';
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import fs from 'node:fs';
 import { startPrompt, subagentPrompt } from './prompt.ts';
 import { resolveDeviceName, toolNames } from './tools.ts';
 
+config({ quiet: true });
 const env = process.env;
 const num = (v: string | undefined, d: number): number => (v ? Number(v) : d);
 

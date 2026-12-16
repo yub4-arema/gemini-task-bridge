@@ -3,6 +3,7 @@
 // endpoint, and a Tailscale Funnel on its own HTTPS port, then prints the URL to paste
 // into Gemini's custom apps. Ctrl+C stops everything and turns that Funnel port off.
 // `pnpm run down` only turns the Funnel port off.
+import { config } from 'dotenv';
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
@@ -12,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+config({ quiet: true });
 const env = process.env;
 const isWin = process.platform === 'win32';
 const home = os.homedir();

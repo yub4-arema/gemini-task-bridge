@@ -26,6 +26,8 @@ pnpm install
 cp opencode.example.json opencode.json   # または ~/.config/opencode/opencode.json
 ```
 
+ポートを変更する場合はリポジトリ直下の`.env`に`BRIDGE_FUNNEL_PORT=10000`のように記入します。シェルで指定した環境変数が優先されます。
+
 ## 起動
 
 ```bash
