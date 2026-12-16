@@ -891,6 +891,8 @@ export class Broker {
   }
 
   #wake(workerId: string): void {
+    // Copied: each done() removes itself from the set.
+    // oxlint-disable-next-line unicorn/no-useless-spread
     for (const done of [...(this.waiters.get(workerId) ?? [])]) done();
   }
 
@@ -926,7 +928,7 @@ export class Broker {
     return {
       ...head,
       payload_mode: job.payload.mode,
-      ...(job.latest ?? {}),
+      ...job.latest,
       part,
       parts: job.chunks.length,
       payload_json_part: job.chunks[part],
@@ -971,6 +973,8 @@ export class Broker {
     if (!laneId) return;
     const lane = this.lanes.get(laneId);
     if (!lane) return;
+    // Copied: #dropLane removes lanes from the map while this loops.
+    // oxlint-disable-next-line unicorn/no-useless-spread
     for (const child of [...this.lanes.values()]) if (child.parentLaneId === laneId) this.#dropLane(child.id);
     if (lane.workerId && this.subWorkers.get(lane.workerId)?.laneId === laneId) this.subWorkers.delete(lane.workerId);
     const w = lane.workerId ? this.workers.get(lane.workerId) : null;

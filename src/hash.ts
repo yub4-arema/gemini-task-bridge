@@ -31,7 +31,7 @@ function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
-    for (const k of Object.keys(value).sort()) out[k] = canonical((value as Record<string, unknown>)[k]);
+    for (const k of Object.keys(value).toSorted()) out[k] = canonical((value as Record<string, unknown>)[k]);
     return out;
   }
   return value;

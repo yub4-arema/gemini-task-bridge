@@ -23,7 +23,7 @@ function modelId(model: unknown): string {
 
 // A short title from the last user message, so title requests never take a Tasks session.
 export function localTitle(messages: RawMessage[] | null | undefined): string {
-  const user = [...(messages ?? [])].reverse().find((m) => m.role === 'user');
+  const user = (messages ?? []).findLast((m) => m.role === 'user');
   let raw: unknown = user?.content;
   if (Array.isArray(raw)) {
     raw = (raw as { type?: string; text?: string }[])
@@ -98,7 +98,7 @@ export function startOpenAiHttp(
   function resolveLatestWorkerId(): string | null {
     const st = broker.state();
     if (st.waiting_for_new_tasks.length > 0) return st.waiting_for_new_tasks.at(-1) ?? null;
-    const live = st.workers.filter((w) => !w.stale).sort((a, b) => a.last_seen_s_ago - b.last_seen_s_ago);
+    const live = st.workers.filter((w) => !w.stale).toSorted((a, b) => a.last_seen_s_ago - b.last_seen_s_ago);
     return live[0]?.id ?? getLastMinted() ?? null;
   }
 

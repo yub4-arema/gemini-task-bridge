@@ -332,20 +332,21 @@ test('resend_full turns a delta into the whole conversation', async () => {
   await r.promise;
 });
 
+const assistantCall = (id: string) => ({
+  role: 'assistant',
+  content: '',
+  tool_calls: [{ id, type: 'function', function: { name: 'bash', arguments: '{}' } }],
+});
+
 test('full resends cut long tool outputs from older turns, not recent ones', async () => {
   const b = mk({ trimToolChars: 300, trimKeepRecent: 2 });
   const big = 'x'.repeat(1000);
-  const call = (id: string) => ({
-    role: 'assistant',
-    content: '',
-    tool_calls: [{ id, type: 'function', function: { name: 'bash', arguments: '{}' } }],
-  });
   const msgs = [
     sys,
     { role: 'user', content: 'go' },
-    call('c1'),
+    assistantCall('c1'),
     { role: 'tool', tool_call_id: 'c1', content: big },
-    call('c2'),
+    assistantCall('c2'),
     { role: 'tool', tool_call_id: 'c2', content: big },
   ];
   const r = b.submitRequest({ messages: msgs, tools });

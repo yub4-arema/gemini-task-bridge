@@ -22,8 +22,8 @@ async function waitForIssuedId(): Promise<string> {
     await new Promise((r) => setTimeout(r, 300));
   }
 }
-const workerId = process.argv[2] || (await waitForIssuedId());
-console.log('fake-gemini worker_id', workerId);
+const firstWorkerId = process.argv[2] || (await waitForIssuedId());
+console.log('fake-gemini worker_id', firstWorkerId);
 const url = new URL(process.argv[3] ?? 'http://127.0.0.1:8030/mcp');
 const waitS = Number(process.env.FAKE_WAIT_S ?? 20);
 
@@ -148,5 +148,5 @@ async function runWorker(workerId: string, isSub = false): Promise<void> {
   }
 }
 
-await runWorker(workerId);
+await runWorker(firstWorkerId);
 await client.close();

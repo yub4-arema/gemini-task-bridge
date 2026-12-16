@@ -234,6 +234,8 @@ export default Plugin.define({
           dataLines = [];
         };
 
+        // disposed is set by the cleanup below while reader.read() waits.
+        // oxlint-disable-next-line no-unmodified-loop-condition
         while (!disposed) {
           const { value, done } = await reader.read();
           if (done) break;
