@@ -17,6 +17,38 @@ function asError(err: unknown): CallToolResult {
   return { content: [{ type: 'text', text: msg }], isError: true };
 }
 
+// The tools' arguments: NextJobRequest, GetJobChunkRequest and SubmitResultRequest in job.proto.
+export const nextJobInput = {
+  worker_id: z.string().min(1).max(64).describe('The worker_id given in the start prompt (a UUID)'),
+  wait_s: z
+    .number()
+    .int()
+    .min(0)
+    .max(900)
+    .optional()
+    .describe('Seconds to wait for a job; the bridge caps it at its own limit'),
+  resend_full: z.boolean().optional().describe('true: send the job in full even if it continues a conversation'),
+};
+
+export const getJobChunkInput = {
+  job_id: z.string(),
+  part: z.number().int().min(0),
+};
+
+export const submitResultInput = {
+  job_id: z.string(),
+  content: z.string().optional().describe('Text of the reply'),
+  tool_calls: z
+    .array(
+      z.object({
+        name: z.string().describe('A tool name listed in the job'),
+        arguments: z.union([z.record(z.string(), z.any()), z.string()]).describe('Arguments as a JSON object'),
+      }),
+    )
+    .optional(),
+  finish_reason: z.enum(['stop', 'tool_calls', 'length']).optional(),
+};
+
 // The tools' arguments and replies are the messages in proto/gemini_task_bridge/v1/job.proto.
 // inputSchema stays zod, not the proto schema, because the MCP SDK takes only zod here.
 export function buildMcpServer(broker: Broker, { deviceName = '' }: { deviceName?: string } = {}): McpServer {
@@ -34,17 +66,7 @@ export function buildMcpServer(broker: Broker, { deviceName = '' }: { deviceName
         '"start_subagent" with a prompt for a new sub-agent of this task, or "stop". ' +
         `Calling it again before ${t.submitResult} returns the same job. ` +
         'It records inside the bridge that this worker is active and which job it holds; it changes nothing outside the bridge.',
-      inputSchema: {
-        worker_id: z.string().min(1).max(64).describe('The worker_id given in the start prompt (a UUID)'),
-        wait_s: z
-          .number()
-          .int()
-          .min(0)
-          .max(900)
-          .optional()
-          .describe('Seconds to wait for a job; the bridge caps it at its own limit'),
-        resend_full: z.boolean().optional().describe('true: send the job in full even if it continues a conversation'),
-      },
+      inputSchema: nextJobInput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ worker_id, wait_s, resend_full }) => {
@@ -63,10 +85,7 @@ export function buildMcpServer(broker: Broker, { deviceName = '' }: { deviceName
     {
       title: t.device ? `Read part of a large job (${t.device})` : 'Read part of a large job',
       description: `${prefix}Reads one part of a job whose data was split because it is large.`,
-      inputSchema: {
-        job_id: z.string(),
-        part: z.number().int().min(0),
-      },
+      inputSchema: getJobChunkInput,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ job_id, part }) => {
@@ -86,19 +105,7 @@ export function buildMcpServer(broker: Broker, { deviceName = '' }: { deviceName
         `${prefix}Stores the reply for a job and passes it to the owner's coding agent (OpenCode). ` +
         "Tool calls in the reply are run by OpenCode on the owner's computer under its own permission settings. " +
         'Submitting the same job_id twice has no further effect.',
-      inputSchema: {
-        job_id: z.string(),
-        content: z.string().optional().describe('Text of the reply'),
-        tool_calls: z
-          .array(
-            z.object({
-              name: z.string().describe('A tool name listed in the job'),
-              arguments: z.union([z.record(z.string(), z.any()), z.string()]).describe('Arguments as a JSON object'),
-            }),
-          )
-          .optional(),
-        finish_reason: z.enum(['stop', 'tool_calls', 'length']).optional(),
-      },
+      inputSchema: submitResultInput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
