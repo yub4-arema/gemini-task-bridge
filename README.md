@@ -18,6 +18,7 @@ flowchart LR
 - Node.js 20.6 以上、pnpm
 - Python 3.9 以上（OAuth プロキシ）
 - Tailscale（ログイン済み、MagicDNS と HTTPS 証明書が有効）
+- Gemini でカスタムアプリが使える個人の Google アカウント（アクティビティの履歴がオン）
 
 ## セットアップ
 
@@ -51,7 +52,7 @@ pnpm start     # ブリッジ単体
 
 ## 注意
 
-- 非公式ツール。Gemini の Tasks をこの使い方で動かすことを Google が認めているかは分からない。各自のアカウントで自己責任で使う
+- 非公式ツール。2026-12-11 時点で Google の規約を確認し、この使い方を禁止する条項は見つかっていない。規約は変わることがあるので、使う前に各自で確認する
 - `pnpm run up` で MCP が Tailscale Funnel からインターネットに公開される。守りは OAuth プロキシと `owner_code` だけなので、`owner_code` は人に見せない・共有しない
 
 ## 開発
