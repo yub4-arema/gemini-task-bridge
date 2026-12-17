@@ -55,6 +55,8 @@ pnpm start     # ブリッジ単体
 - 非公式ツール。2026-12-11 時点で Google の規約を確認し、この使い方を禁止する条項は見つかっていない。規約は変わることがあるので、使う前に各自で確認する
 - `pnpm run up` で MCP が Tailscale Funnel からインターネットに公開される。守りは OAuth プロキシと `owner_code` だけなので、`owner_code` は人に見せない・共有しない
 
+`pnpm run up`で新しく発行するアクセストークンの有効期限は1時間、更新トークンは30日です。`MCP_ACCESS_TTL`と`MCP_REFRESH_TTL`で秒数を指定します。
+
 ## 開発
 
 ```bash
